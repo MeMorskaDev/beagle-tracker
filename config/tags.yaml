@@ -1,0 +1,22 @@
+version: 1
+tags:
+  - id: constipation
+    code: C
+    name: Constipation
+    description: Constipation
+    colour: '#9E3D32'
+    active: true
+
+  - id: dyspepsia
+    code: D
+    name: Dyspepsia
+    description: Upper-abdominal discomfort or indigestion
+    colour: '#405A9C'
+    active: true
+
+  - id: apocalypse
+    code: A
+    name: Apocalypse
+    description: Apocalypse
+    colour: '#805095'
+    active: true

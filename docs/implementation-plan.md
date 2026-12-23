@@ -43,11 +43,11 @@ These are implementation gates, not permission to weaken the documented privacy 
 4. **Backup KDF and export behavior (Phase 4):** document and measure the separate backup-password KDF; clarify whether monthly encrypted JSON reuses the same backup-password workflow. Confirm what the UI does if native sharing is cancelled and ensure it never implies a send succeeded.
 5. **Transactional replacement and migration (Phases 3–4):** define recoverable rollback behavior for quota exhaustion, interrupted restore and schema migration. Validation must finish before replacement, and failure must leave current records unchanged.
 6. **Offline/update cache policy (Phase 5):** explicitly allowlist the app shell and public YAML, test that backup/user data and decrypted state never enter Cache Storage, and define safe activation while writes are pending.
-7. **Note-only periods (Phases 1–2):** the product allows an optional note on a period and calls no-status periods “Blank,” while the data model requires every persisted observation to have a Good or Symptoms status. Clarify whether a note with no status is a valid observation before implementing editing and validation.
+7. **Note-only summary count (Phase 2):** resolved: a period may save a note with no Good/Symptoms status. Confirm whether that saved period counts as unrecorded in the monthly summary before implementing summary calculations.
 8. **Cross-tab lock behavior (Phase 3):** define whether locking in one open tab must lock all tabs, and how unsaved edits in another tab are handled. Clearing decrypted state in only one tab may not meet the user’s expectation of a locked app.
 9. **CSV spreadsheet safety (Phase 4):** CSV quoting prevents malformed columns but does not prevent spreadsheet formula execution. Specify safe handling of note/tag values beginning with formula characters while retaining a predictable export format.
 10. **Content Security Policy (Phase 6):** choose a CSP compatible with Vite assets and the eventual service worker. GitHub Pages does not provide arbitrary response-header configuration, so a meta policy may be needed and must be tested against the deployed build.
-11. **Last-known-good tag configuration (Phase 1):** choose a public-config cache location and validation/version policy; malformed new YAML must not replace a usable last-known-good copy.
+11. **Last-known-good tag configuration (Phase 1):** resolved by storing only validated public tag configuration in browser local storage. A malformed/unavailable update falls back to that copy with a warning; if neither source is valid, the calendar shows a blocking configuration error.
 
 Do not select security parameters or alter backup/recovery semantics implicitly while implementing Phase 0.
 
@@ -72,6 +72,14 @@ Do not select security parameters or alter backup/recovery semantics implicitly 
 - Day cells show Good check or symptom tag codes in Morning/Evening order.
 - Invalid YAML does not crash the app.
 - Tag snapshots preserve historical labels and colours.
+
+### Phase 1 execution notes
+
+- Added date-only utilities that use device-local calendar fields, Monday-first grids, year/leap-year handling and future-date marking.
+- Added typed observation/tag models. A note-only period is valid; status is optional, and an empty status-plus-note period remains absent. The note-only monthly-summary count is still open for Phase 2.
+- Added the three public tag definitions in `config/tags.yaml`, strict YAML validation, a last-known-good local cache and a runtime warning/blocking error path. Vite serves the source YAML in development and emits it as `dist/config/tags.yaml` for static hosting.
+- Added current-month navigation, Today, a tag legend, weekend tinting and Light/Dark/System plus Small/Medium/Large persisted preferences.
+- No observations are persisted yet. Encryption and data-entry gates remain unchanged.
 
 ## 4. Phase 2 — Observation editing and monthly summary
 

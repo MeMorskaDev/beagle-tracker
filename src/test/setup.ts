@@ -5,4 +5,6 @@ import { afterEach } from 'vitest'
 afterEach(() => {
   cleanup()
   window.localStorage.clear()
+  document.documentElement.classList.remove('dark')
+  delete document.documentElement.dataset.textSize
 })

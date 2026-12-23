@@ -30,14 +30,14 @@ interface Observation {
   id: string;          // stable unique record ID
   date: string;        // YYYY-MM-DD calendar date
   period: Period;
-  status: ObservationStatus;
+  status?: ObservationStatus; // absent for a note-only period
   note?: string;
   createdAt: string;   // UTC ISO timestamp
   updatedAt: string;   // UTC ISO timestamp
 }
 ```
 
-A blank period is represented by the absence of an Observation record. Do not persist empty records solely to represent unrecorded periods.
+A period with no Good/Symptoms status may still have a note. A note-only period is a valid Observation with `status` absent. When both status and note are empty, represent the period by the absence of an Observation record; do not persist empty records solely to represent unrecorded periods.
 
 ## 3. Tag YAML
 
@@ -137,6 +137,7 @@ When saving:
 - Update `updatedAt`.
 - Validate that Good and symptom tags are mutually exclusive.
 - Validate that symptom status contains at least one valid tag snapshot.
+- Allow a note-only observation with no status.
 - If status and note are both removed, delete the observation record rather than storing an empty record.
 
 ## 8. Monthly summary calculation
@@ -147,6 +148,8 @@ For each period:
 - No observation: increment unrecorded count.
 - `kind === "good"`: increment Good count.
 - `kind === "symptoms"`: increment symptom-period count once; increment each selected tag's frequency once.
+
+**Open summary rule:** a note-only Observation has no Good/Symptoms status but is still a saved record. Confirm before Phase 2 whether it contributes to the summary's unrecorded-period count; do not infer the count from record existence alone.
 
 A period with C+D therefore contributes:
 - one symptom period;

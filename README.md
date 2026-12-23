@@ -65,7 +65,7 @@ The GitHub Actions workflow runs these checks and deploys the validated `main` b
 
 ## Implementation status
 
-Phase 0 establishes the engineering foundation and a minimal, navigable app shell. It does not yet implement observations, IndexedDB persistence, encryption, PIN/recovery, backups or offline support. **Do not enter real health information until the Phase 3 security and persistence gate passes.** The app shell currently stores no health observations.
+Phase 1 now includes date-only domain utilities, the Monday-first monthly calendar, validated public tag configuration, and persisted appearance/text-size preferences. Observation editing, IndexedDB persistence, encryption, PIN/recovery, backups and offline support are not implemented yet. **Do not enter real health information until the Phase 3 security and persistence gate passes.** No health observations are stored at this stage.
 
 Security and data-format decisions still requiring explicit review before their respective phases are tracked in [the implementation plan](docs/implementation-plan.md). These include measured key-derivation settings, recovery-key encoding/checksum, encrypted-record concurrency, and the exact scope of backup metadata and tag history.
 

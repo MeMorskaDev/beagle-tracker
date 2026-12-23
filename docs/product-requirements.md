@@ -61,13 +61,13 @@ Each calendar date has two independent periods:
 - Morning
 - Evening
 
-Each period can be in one of these states:
+Each period's status can be in one of these states:
 
 1. **Good** — represented by a green check mark. Good is mutually exclusive with condition tags.
 2. **Symptoms** — one or more configured condition tags, for example `C + D`.
-3. **Blank** — no observation recorded.
+3. **Blank** — neither Good nor condition tags are selected.
 
-A period can also have an optional free-text note. Notes belong to the specific Morning or Evening period; there is no day-level note.
+A period can have an optional free-text note whether or not Good or condition tags are selected. A note-only period is a valid saved observation; a period with no status and no note has no saved record. Notes belong to the specific Morning or Evening period; there is no day-level note.
 
 ### Mutual-exclusion rules
 
@@ -75,6 +75,7 @@ A period can also have an optional free-text note. Notes belong to the specific 
 - Selecting any condition tag clears Good for that period.
 - Multiple condition tags may be selected together.
 - Morning and Evening are independent.
+- A note can be saved without Good or Symptoms status.
 - Clearing a period removes its status, tags and note.
 - Clearing one period does not affect the other period.
 
