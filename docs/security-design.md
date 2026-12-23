@@ -62,6 +62,8 @@ Use a distinct random 96-bit IV/nonce for every AES-GCM encryption under a given
 - Choose PBKDF2 iteration count using current OWASP guidance and benchmark it on the target Android device. The chosen value must make derivation meaningfully expensive while keeping unlock usable. Document the selected value and date of security review.
 - Do not invent a fixed KDF value without validation.
 
+The selected compatibility baseline is Android 13+ / Chrome for Android 159+. A physical hardware floor and production KDF work factor are still unmeasured/unapproved. Settings provides a local, opt-in synthetic-input benchmark at 600,000 PBKDF2-HMAC-SHA-256 iterations (one warm-up, three timed derivations), based on current OWASP guidance. This is a performance candidate only; it neither configures setup/unlock nor satisfies the security gate. Reports remain in memory and do not certify hardware. See [Platform baseline and local KDF benchmark](platform-and-kdf-benchmark.md) for the procedure, privacy boundary and remaining review requirements.
+
 A six-digit PIN has low entropy. The KDF increases the cost of offline guessing but does not make the PIN high entropy. Recovery key is the high-entropy alternative.
 
 ## 5. PIN requirements
@@ -164,3 +166,18 @@ Encrypt backup data separately as described in `backup-and-export.md`.
 - Service worker does not cache personal data.
 - Full backup encryption and wrong-password handling pass tests.
 - A failed decryption or migration never triggers silent data deletion.
+
+## 13. Phase 3 implementation status and activation boundary
+
+The first increment provides low-level AES-256-GCM primitives and an encrypted Dexie observation repository, not a complete authentication/session system. Normal application observation editing still uses the in-memory demo provider. There is no production unlock bypass or automatic conversion of demo records to device storage.
+
+Implemented storage safeguards:
+- AES-256-GCM uses native Web Crypto with a 128-bit authentication tag and a fresh random 96-bit IV for each operation. Additional authenticated data binds the format version, operation purpose, vault ID and record ID or collection revision.
+- Observations, including their logical IDs, dates, timestamps, notes and historical snapshots, are encrypted together. Physical storage uses unrelated random UUIDs with no health-field indexes.
+- An encrypted manifest authenticates the expected set of physical records. Missing/extra/invalid records and authentication failures are rejected before observations are returned. This does not provide rollback protection against replacement of the entire database with an older consistent copy.
+- Atomic whole-collection replacements use revision compare-and-swap to reject stale writers across tabs. Validation/encryption occurs before starting the write transaction; no Web Crypto promise is awaited within an active IndexedDB transaction. Storage failures leave prior committed records intact.
+- Setup-only DEKs are exportable solely to support wrapping. Ordinary unwrapping returns a non-exportable session key; an explicit short-lived rewrap operation is available for the future authenticated credential-change flow. No key material is persisted by these primitives. The future setup flow must commit wrapped credentials and vault initialization atomically before accepting records.
+- Temporary binary plaintext buffers are cleared on a best-effort basis. JavaScript strings/objects and CryptoKey references cannot be guaranteed to be erased from process memory; the future lock lifecycle must drop application-owned references and decrypted state.
+- Settings can inspect origin storage estimates and request persistent storage on a user gesture. This is a browser eviction preference, not a guarantee of durability or a working encrypted session.
+
+Not implemented/reviewed yet: PIN/recovery KDF policy and metadata, recovery-key encoding/checksum, setup/unlock/recovery UI, credential changes, persisted retry throttling, inactivity/manual/cross-tab locks, and activation of the encrypted observation provider. No production KDF iteration count or recovery format has been selected. The target Android benchmark and security review remain release gates. Synthetic tests are not a substitute for independent review or device testing.

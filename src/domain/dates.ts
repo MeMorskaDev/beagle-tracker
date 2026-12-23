@@ -47,6 +47,11 @@ export function getLocalDateKey(date: Date = new Date()): string {
   return toDateKey(date)
 }
 
+export function getDaysInMonth(year: number, month: number): number {
+  assertYearMonth(year, month)
+  return localDateFromParts(year, month + 1, 0).getDate()
+}
+
 export function parseDateKey(value: string): DateParts | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
   if (!match) return null

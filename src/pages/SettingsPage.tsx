@@ -1,4 +1,6 @@
 import { useTheme, type TextSize, type Theme } from '../app/ThemeProvider'
+import StorageHealthPanel from '../features/settings/StorageHealthPanel'
+import KdfBenchmarkPanel from '../features/settings/KdfBenchmarkPanel'
 
 const themes: Theme[] = ['light', 'dark', 'system']
 const textSizes: TextSize[] = ['small', 'medium', 'large']
@@ -54,9 +56,12 @@ export default function SettingsPage() {
         </div>
       </fieldset>
 
+      <StorageHealthPanel />
+      <KdfBenchmarkPanel />
+
       <p className="settings-future">
-        Security, storage health and backup controls will be introduced in their
-        planned phases.
+        PIN/recovery setup, encrypted tracker activation and backup controls are
+        not enabled yet.
       </p>
     </section>
   )

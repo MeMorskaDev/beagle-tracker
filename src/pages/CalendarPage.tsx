@@ -7,7 +7,10 @@ import {
   shiftMonth,
   type YearMonth,
 } from '../domain/dates'
-import type { TagConfiguration } from '../domain/types'
+import type { Observation, TagConfiguration } from '../domain/types'
+import { useObservations } from '../app/ObservationProvider'
+import DayEditor, { SaveStatus } from '../features/observations/DayEditor'
+import MonthlySummary from '../features/summary/MonthlySummary'
 import {
   loadTagConfiguration,
   type TagConfigResult,
@@ -34,15 +37,37 @@ function getCurrentMonth(): YearMonth {
   return { year: now.getFullYear(), month: now.getMonth() + 1 }
 }
 
-function TagLegend({ config }: { config: TagConfiguration }) {
-  const activeTags = config.tags.filter((tag) => tag.active)
+function TagLegend({
+  config,
+  observations,
+}: {
+  config: TagConfiguration
+  observations: readonly Observation[]
+}) {
+  const activeTags = [...config.tags.filter((tag) => tag.active)]
+  const history = observations.flatMap((item) =>
+    item.status?.kind === 'symptoms' ? item.status.tags : [],
+  )
+  const tags = [...activeTags, ...history].filter(
+    (tag, index, all) =>
+      all.findIndex(
+        (other) =>
+          other.id === tag.id &&
+          other.code === tag.code &&
+          other.name === tag.name &&
+          other.colour === tag.colour,
+      ) === index,
+  )
 
   return (
     <details className="tag-legend">
       <summary>ⓘ Tags</summary>
       <ul className="tag-legend-list">
-        {activeTags.map((tag) => (
-          <li key={tag.id} aria-label={`${tag.code}: ${tag.name}`}>
+        {tags.map((tag) => (
+          <li
+            key={`${tag.id}:${tag.code}:${tag.name}:${tag.colour}`}
+            aria-label={`${tag.code}: ${tag.name}`}
+          >
             <span
               className="tag-swatch"
               style={{ backgroundColor: tag.colour }}
@@ -77,6 +102,8 @@ function ConfigurationBlock({ message }: { message: string }) {
 }
 
 export default function CalendarPage() {
+  const { observations } = useObservations()
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [displayedMonth, setDisplayedMonth] =
     useState<YearMonth>(getCurrentMonth)
   const [tagConfigState, setTagConfigState] = useState<TagConfigState>({
@@ -124,7 +151,10 @@ export default function CalendarPage() {
           <h1 id="calendar-title">Calendar</h1>
         </div>
         {tagConfigState.status === 'ready' ? (
-          <TagLegend config={tagConfigState.result.config} />
+          <TagLegend
+            config={tagConfigState.result.config}
+            observations={observations}
+          />
         ) : (
           <span className="tag-legend-loading" role="status">
             Loading tags…
@@ -137,6 +167,12 @@ export default function CalendarPage() {
           {tagConfigState.result.warning}
         </p>
       )}
+
+      <p className="configuration-warning">
+        Phase 2 demo — synthetic data only. Observations stay in memory and
+        disappear on reload; encrypted device storage is not implemented yet.
+      </p>
+      <SaveStatus />
 
       <div className="calendar-panel">
         <div className="calendar-controls">
@@ -209,9 +245,47 @@ export default function CalendarPage() {
                   aria-label={`${formatDateLabel(day.date)}${day.isFuture ? ', read only' : ''}`}
                   aria-current={day.isToday ? 'date' : undefined}
                 >
-                  <time className="calendar-day-number" dateTime={day.date}>
-                    {day.day}
-                  </time>
+                  <button
+                    type="button"
+                    className="calendar-day-button"
+                    disabled={day.isFuture || tagConfigState.status !== 'ready'}
+                    aria-label={`Edit ${formatDateLabel(day.date)}${day.isFuture ? ', read only' : ''}`}
+                    onClick={() => setSelectedDate(day.date)}
+                  >
+                    <time className="calendar-day-number" dateTime={day.date}>
+                      {day.day}
+                    </time>
+                    {(['morning', 'evening'] as const).map((period) => {
+                      const observation = observations.find(
+                        (item) =>
+                          item.date === day.date && item.period === period,
+                      )
+                      const status = observation?.status
+                      const description =
+                        status?.kind === 'good'
+                          ? 'Good'
+                          : status?.kind === 'symptoms'
+                            ? status.tags.map((tag) => tag.name).join(', ')
+                            : 'No status'
+                      return (
+                        <span
+                          key={period}
+                          className={`period-indicator${status?.kind === 'good' ? ' period-good' : ''}`}
+                          aria-label={`${period === 'morning' ? 'Morning' : 'Evening'}: ${description}${observation?.note ? ', has note' : ''}`}
+                        >
+                          {status?.kind === 'good'
+                            ? '✓'
+                            : status?.kind === 'symptoms'
+                              ? status.tags.map((tag) => (
+                                  <span key={tag.id} title={tag.name}>
+                                    {tag.code}
+                                  </span>
+                                ))
+                              : null}
+                        </span>
+                      )
+                    })}
+                  </button>
                 </div>
               ))}
             </div>
@@ -219,13 +293,24 @@ export default function CalendarPage() {
         </div>
       </div>
 
-      <section className="welcome-hint" aria-label="Getting started">
-        <h2>Your calendar is ready</h2>
-        <p>
-          Morning and Evening entries will appear here as you build your
-          journal.
-        </p>
-      </section>
+      <MonthlySummary observations={observations} {...displayedMonth} />
+      {!observations.length && (
+        <section className="welcome-hint" aria-label="Getting started">
+          <h2>Your calendar is ready</h2>
+          <p>
+            Tap today or a past date to try Morning and Evening entries using
+            synthetic data.
+          </p>
+        </section>
+      )}
+      {selectedDate && tagConfigState.status === 'ready' && (
+        <DayEditor
+          key={selectedDate}
+          date={selectedDate}
+          config={tagConfigState.result.config}
+          onClose={() => setSelectedDate(null)}
+        />
+      )}
     </section>
   )
 }

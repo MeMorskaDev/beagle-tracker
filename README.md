@@ -65,12 +65,18 @@ The GitHub Actions workflow runs these checks and deploys the validated `main` b
 
 ## Implementation status
 
-Phase 1 now includes date-only domain utilities, the Monday-first monthly calendar, validated public tag configuration, and persisted appearance/text-size preferences. Observation editing, IndexedDB persistence, encryption, PIN/recovery, backups and offline support are not implemented yet. **Do not enter real health information until the Phase 3 security and persistence gate passes.** No health observations are stored at this stage.
+Phase 2 adds a date bottom-sheet editor, independent Morning/Evening statuses and notes, multi-tag selection, clear/delete actions, serialized asynchronous demo writes with error/retry states, and a monthly summary. Note-only periods count as unrecorded status. Phase 1 calendar, validated tag configuration and persisted appearance preferences remain available.
+
+**Demo only: use synthetic data.** Observations are held in memory, survive Calendar/Settings navigation and disappear on reload. They are not written to browser storage or sent over the network. The UI reports “Applied in memory only”, not a durable save. Encrypted observation persistence and PIN/recovery are not activated in the application yet; backups and offline support are not implemented. **Do not enter real health information until the Phase 3 security and persistence gate passes.**
+
+Phase 3 has started with a tested, not-yet-activated encrypted-storage foundation: Dexie schema, Web Crypto AES-256-GCM and DEK wrapping primitives, validated encrypted records, atomic replacements and cross-tab stale-write detection. Settings now exposes origin-level storage health and a user-triggered persistent-storage request. PIN/recovery setup, KDF parameters, throttling and lock integration are still pending; browser storage permission does not save demo observations. See the [Phase 3 execution notes](docs/implementation-plan.md#phase-3-execution-notes--first-increment-not-complete) for the activation gates and remaining work.
+
+The agreed mobile baseline is **Android 13+ / Chrome for Android 159+**; physical-device certification is still pending. **Settings → PIN KDF benchmark** runs an opt-in synthetic-input latency test on the current device without accepting a PIN, saving results or approving security parameters. Use the [physical-device benchmark guide](docs/platform-and-kdf-benchmark.md) to collect the measurements required before production KDF selection. Keep Chrome updated; 159 is the requested minimum, not a claim about the latest release.
 
 Security and data-format decisions still requiring explicit review before their respective phases are tracked in [the implementation plan](docs/implementation-plan.md). These include measured key-derivation settings, recovery-key encoding/checksum, encrypted-record concurrency, and the exact scope of backup metadata and tag history.
 
 ## Scope and implementation notes
 
-This is a Phase 1 specification. Future analytics and pattern exploration may be considered later, but should not delay the core tracker.
+This specification is being delivered incrementally; the application remains at the Phase 2 demo boundary while the Phase 3 storage/security foundation is developed and tested. Future analytics and pattern exploration may be considered later, but should not delay the core tracker.
 
 Where a decision still needs a technical spike or product confirmation, it is explicitly identified in the relevant document under **Open decisions and implementation notes**. The developer must not silently make a choice that weakens security or changes user data semantics.

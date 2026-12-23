@@ -1,0 +1,101 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  ObservationStore,
+  type ObservationRepository,
+} from './observation-store'
+import type { Observation } from '../domain/types'
+
+function deferred() {
+  let resolve!: () => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<void>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
+  return { promise, resolve, reject }
+}
+
+describe('observation write service', () => {
+  it('waits for completion and serializes rapid edits and deletes', async () => {
+    const first = deferred()
+    const second = deferred()
+    let committed: readonly Observation[] = []
+    const repository: ObservationRepository = {
+      replaceAll: vi
+        .fn()
+        .mockImplementationOnce(async (records: Observation[]) => {
+          await first.promise
+          committed = records
+        })
+        .mockImplementationOnce(async (records: Observation[]) => {
+          await second.promise
+          committed = records
+        }),
+    }
+    const store = new ObservationStore(repository)
+    store.edit('2026-01-01', 'morning', { kind: 'good' })
+    await Promise.resolve()
+    expect(store.getSnapshot().saveState).toBe('saving')
+    store.edit('2026-01-01', 'morning', undefined, 'Synthetic latest note')
+    store.deleteDay('2026-01-01')
+    expect(repository.replaceAll).toHaveBeenCalledTimes(1)
+    first.resolve()
+    await vi.waitFor(() =>
+      expect(repository.replaceAll).toHaveBeenCalledTimes(2),
+    )
+    expect(store.getSnapshot().saveState).toBe('saving')
+    expect(store.getSnapshot().observations).toEqual([])
+    second.resolve()
+    await vi.waitFor(() =>
+      expect(store.getSnapshot().saveState).toBe('session'),
+    )
+    expect(committed).toEqual([])
+  })
+
+  it('retains failed drafts, retries, and preserves identity and the other period', async () => {
+    const repository = {
+      replaceAll: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Synthetic failure'))
+        .mockResolvedValue(undefined),
+    }
+    const store = new ObservationStore(repository)
+    store.edit('2026-01-01', 'morning', undefined, 'Synthetic morning')
+    await vi.waitFor(() => expect(store.getSnapshot().saveState).toBe('error'))
+    const initial = store.getSnapshot().observations[0]
+    store.retry()
+    await vi.waitFor(() =>
+      expect(store.getSnapshot().saveState).toBe('session'),
+    )
+    store.edit('2026-01-01', 'morning', { kind: 'good' }, 'Synthetic morning')
+    store.edit('2026-01-01', 'evening', { kind: 'good' })
+    expect(store.getSnapshot().observations[0]).toMatchObject({
+      id: initial.id,
+      createdAt: initial.createdAt,
+    })
+    store.edit('2026-01-01', 'morning')
+    expect(store.getSnapshot().observations).toHaveLength(1)
+    expect(store.getSnapshot().observations[0].period).toBe('evening')
+    store.edit('2026-01-01', 'evening', undefined, '   ')
+    expect(store.getSnapshot().observations).toEqual([])
+  })
+
+  it('does not let a stale failure replace the latest save state', async () => {
+    const first = deferred()
+    const repository = {
+      replaceAll: vi
+        .fn()
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValue(undefined),
+    }
+    const store = new ObservationStore(repository)
+    store.edit('2026-01-01', 'morning', { kind: 'good' })
+    await Promise.resolve()
+    store.edit('2026-01-01', 'evening', { kind: 'good' })
+    first.reject(new Error('Synthetic failure'))
+    await vi.waitFor(() =>
+      expect(store.getSnapshot().saveState).toBe('session'),
+    )
+    expect(store.getSnapshot().observations).toHaveLength(2)
+  })
+})

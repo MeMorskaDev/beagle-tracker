@@ -6,6 +6,8 @@ The application handles personal data, encryption and offline persistence. Tests
 
 A release must be blocked if critical encryption, backup/restore, persistence or migration tests fail.
 
+The selected mobile compatibility baseline is Android 13+ / Chrome for Android 159+. This is not a claim that a physical target device has been certified. Follow [the local KDF benchmark procedure](platform-and-kdf-benchmark.md) on the intended least-capable supported phone and record its model, actual OS/browser versions and conditions. Automated desktop Chromium timings are functional tests only, not phone performance evidence or production KDF approval.
+
 ## 2. Tooling
 
 - Vitest: unit and integration tests.
@@ -43,6 +45,9 @@ A release must be blocked if critical encryption, backup/restore, persistence or
 - Multi-tag period counts as one symptom period and one occurrence per tag.
 - Same tag in Morning and Evening counts twice.
 - Historical inactive tag snapshots remain included.
+- Note-only periods count as status-unrecorded; future dates contribute to the selected month's total.
+
+Phase 2 automated coverage uses synthetic fixtures and an in-memory repository. Service tests cover delayed completion, serialized edits/deletes, stale failures and retry; component tests cover independent periods, notes, mutual exclusion, confirmation and failure UI. Chromium E2E tests cover native modal keyboard/focus behavior, future-date restrictions, 320px large-text/dark layout, and session retention across navigation but loss on reload. Durable persistence, encrypted storage failures and cross-tab behavior remain Phase 3 gates.
 
 ### Configuration
 - Valid YAML.
@@ -68,6 +73,8 @@ A release must be blocked if critical encryption, backup/restore, persistence or
 - Migration failure does not silently delete or corrupt data.
 - Lock waits for pending writes.
 
+Phase 3's first increment adds synthetic Web Crypto and fake-IndexedDB coverage for encrypted round-trips, independently wrapped DEKs, non-exportable unwrapped keys, strict observation validation, ciphertext-only rows, collection uniqueness, transaction completion, stale-writer rejection, record/metadata failure rollback, and preservation after wrong-key/corrupt-data/version/migration failures. `tests/e2e/storage.spec.ts` uses native Chromium IndexedDB in two tabs and reopens committed records after reload. Its temporary key-sharing harness exists only in test code; it is not a product authentication flow. The app still uses in-memory observations until the remaining Phase 3 security gate passes. Real-device quota exhaustion, interruptions, PIN/recovery and lock lifecycle are not covered by this foundation increment.
+
 ## 5. Security tests
 
 - PIN setup and confirmation.
@@ -87,6 +94,8 @@ A release must be blocked if critical encryption, backup/restore, persistence or
 - No plaintext recovery key in storage/logs.
 - Service worker does not cache health data.
 - Backup password is not persisted.
+
+The local KDF benchmark has deterministic tests for its fixed synthetic-input workload, warm-up/sample accounting, timing statistics, concurrency exclusion, cancellation/background invalidation, generic failure handling and explicit non-approval reports. Component coverage checks opt-in execution, incomplete/error states, navigation cancellation and in-memory reports. A native Chromium E2E test verifies that the Settings benchmark completes without network calls, database creation or result persistence, but makes no device-performance assertion.
 
 ## 6. Backup and export tests
 

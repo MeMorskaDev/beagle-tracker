@@ -127,6 +127,17 @@ This is a starting point, not a requirement to use exactly these table names. Th
 
 Security metadata should contain no plaintext PIN or recovery key. The PIN and recovery key wrapping design is described in `security-design.md`.
 
+### Phase 3 storage foundation (not yet activated in the app)
+
+`src/services/storage/database.ts` declares the initial Dexie v1 schema with two stores, each indexed only by its opaque/fixed primary key:
+
+- `records`: `{ id, formatVersion: 1, iv, ciphertext }`. A fresh random physical UUID is generated on each replacement. The observation's own ID and all other fields stay inside the encrypted payload; a date-derived domain ID is never reused as a physical database key.
+- `metadata`: one `{ id: "vault", formatVersion: 1, vaultId, revision, manifest }` row. `manifest` is an AES-GCM payload encrypting the expected physical record IDs. Its authenticated context includes the vault ID and revision. Every record's authenticated context includes its vault ID and physical record ID.
+
+The revision is a whole-collection compare-and-swap token, checked and advanced in the same readwrite transaction as replacement. Domain uniqueness is validated after decryption and before writes, not through plaintext indexes. The manifest and records are read from one consistent readonly transaction. Failure to authenticate, validate or commit never triggers automatic reset or replacement.
+
+The credential metadata example above remains a proposal for the next increment, not a persisted v1 credential format. No plaintext or wrapped production credentials are written by the current app; the observation provider remains demo-only until setup/unlock/recovery and lock integration pass. Future schema changes must use explicit transactional migrations rather than delete/recreate.
+
 ## 7. Observation uniqueness and updates
 
 Enforce at most one observation per date and period. A suitable domain key is `${date}:${period}`; the physical encrypted record may use a random opaque ID with a unique domain identity inside the ciphertext.
@@ -149,7 +160,7 @@ For each period:
 - `kind === "good"`: increment Good count.
 - `kind === "symptoms"`: increment symptom-period count once; increment each selected tag's frequency once.
 
-**Open summary rule:** a note-only Observation has no Good/Symptoms status but is still a saved record. Confirm before Phase 2 whether it contributes to the summary's unrecorded-period count; do not infer the count from record existence alone.
+**Note-only rule (confirmed in Phase 2):** a note-only Observation contributes one unrecorded period because it has no Good/Symptoms status. Its note is still retained. Count all dates in the selected month, including future dates; Good + symptom + unrecorded counts equal twice the number of days in that month.
 
 A period with C+D therefore contributes:
 - one symptom period;

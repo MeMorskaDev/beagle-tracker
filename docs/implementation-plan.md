@@ -37,13 +37,13 @@ The phases below are a proposed sequence, not fixed calendar estimates. The deve
 
 These are implementation gates, not permission to weaken the documented privacy or data-integrity requirements:
 
-1. **Encrypted record concurrency (Phase 3):** the design forbids plaintext date indexes while also requiring unique date/period observations. Decide how the write service serializes or detects conflicting edits across tabs/devices without exposing health fields in IndexedDB. A per-tab queue alone does not protect two tabs.
-2. **Key derivation and recovery format (Phase 3):** benchmark PBKDF2-HMAC-SHA-256 on the minimum supported Android Chrome device before choosing/storing work factors; set the support floor. Specify recovery-key alphabet, grouping, checksum algorithm and validation UX before release.
+1. **Encrypted record concurrency (Phase 3):** the storage foundation now validates date/period uniqueness in memory and uses a collection revision compare-and-swap inside the atomic IndexedDB replacement transaction. Separate tabs/connections cannot silently overwrite one another. Stale writers fail explicitly and must reopen current data; automatic overwrite/retry is forbidden. Conflict presentation and draft reconciliation remain part of the pending unlocked-session integration. This app has no cross-device synchronization.
+2. **Key derivation and recovery format (Phase 3):** the user selected Android 13+ / Chrome 159+ as the compatibility baseline. A local Settings benchmark is available, but the physical phone model, actual measurements and production work factor still require review. OS/browser versions alone are not hardware performance measurements. Specify recovery-key alphabet, grouping, checksum algorithm and validation UX before release.
 3. **Backup scope (Phase 4):** reconcile “all data required to restore safely” with restore preserving the current PIN/recovery credentials. Specify treatment of UI preferences, backup reminder metadata, historical tag snapshots/definitions and app configuration. Observation restore must not overwrite current security credentials.
 4. **Backup KDF and export behavior (Phase 4):** document and measure the separate backup-password KDF; clarify whether monthly encrypted JSON reuses the same backup-password workflow. Confirm what the UI does if native sharing is cancelled and ensure it never implies a send succeeded.
 5. **Transactional replacement and migration (Phases 3–4):** define recoverable rollback behavior for quota exhaustion, interrupted restore and schema migration. Validation must finish before replacement, and failure must leave current records unchanged.
 6. **Offline/update cache policy (Phase 5):** explicitly allowlist the app shell and public YAML, test that backup/user data and decrypted state never enter Cache Storage, and define safe activation while writes are pending.
-7. **Note-only summary count (Phase 2):** resolved: a period may save a note with no Good/Symptoms status. Confirm whether that saved period counts as unrecorded in the monthly summary before implementing summary calculations.
+7. **Note-only summary count (Phase 2):** resolved with product confirmation: a note-only period counts as unrecorded status while retaining its note. The summary includes all dates in the selected month, including future dates.
 8. **Cross-tab lock behavior (Phase 3):** define whether locking in one open tab must lock all tabs, and how unsaved edits in another tab are handled. Clearing decrypted state in only one tab may not meet the user’s expectation of a locked app.
 9. **CSV spreadsheet safety (Phase 4):** CSV quoting prevents malformed columns but does not prevent spreadsheet formula execution. Specify safe handling of note/tag values beginning with formula characters while retaining a predictable export format.
 10. **Content Security Policy (Phase 6):** choose a CSP compatible with Vite assets and the eventual service worker. GitHub Pages does not provide arbitrary response-header configuration, so a meta policy may be needed and must be tested against the deployed build.
@@ -76,7 +76,7 @@ Do not select security parameters or alter backup/recovery semantics implicitly 
 ### Phase 1 execution notes
 
 - Added date-only utilities that use device-local calendar fields, Monday-first grids, year/leap-year handling and future-date marking.
-- Added typed observation/tag models. A note-only period is valid; status is optional, and an empty status-plus-note period remains absent. The note-only monthly-summary count is still open for Phase 2.
+- Added typed observation/tag models. A note-only period is valid; status is optional, and an empty status-plus-note period remains absent. The note-only monthly-summary count was subsequently resolved in Phase 2 below.
 - Added the three public tag definitions in `config/tags.yaml`, strict YAML validation, a last-known-good local cache and a runtime warning/blocking error path. Vite serves the source YAML in development and emits it as `dist/config/tags.yaml` for static hosting.
 - Added current-month navigation, Today, a tag legend, weekend tinting and Light/Dark/System plus Small/Medium/Large persisted preferences.
 - No observations are persisted yet. Encryption and data-entry gates remain unchanged.
@@ -102,6 +102,16 @@ Do not select security parameters or alter backup/recovery semantics implicitly 
 - Autosave never reports success before persistence completes.
 - Monthly summary matches all documented counting rules.
 - No horizontal scrolling at supported screen sizes.
+
+### Phase 2 execution notes
+
+- Implemented a native modal date bottom sheet with independent Morning/Evening fields, mutually exclusive Good/multi-tag selection, period-specific expandable notes, clear-period and confirmed delete-day actions. Future dates cannot be opened for editing.
+- Calendar cells now show Morning then Evening status indicators. Historical snapshots remain readable in the editor, legend and summary; editing a note does not rewrite tag snapshots.
+- Added a collapsible monthly summary. Product confirmed that note-only periods count as unrecorded status. All dates in the selected month, including future dates, contribute two possible periods.
+- Added a single session-scoped write service with serialized asynchronous repository replacements, revision-based stale-completion protection, retained failed drafts and explicit retry. Deletion uses the same queue, preventing earlier writes from resurrecting cleared records.
+- **Security boundary:** this phase uses an in-memory demo repository only. Edits survive Calendar/Settings navigation but disappear on reload. The UI warns to use synthetic data and says “Applied in memory only”, never “Saved”. No observation data is written to local storage, IndexedDB or the network.
+- Native modal behavior is supplemented with keyboard focus wrapping, Escape handling and focus restoration. Narrow-screen/large-text layout, independent editing, note reopening, deletion and session-only behavior are covered by Chromium E2E tests; write failures and delayed/outdated completions are covered by unit/component tests.
+- **Deferred acceptance:** durable persistence and transaction-backed “Saved” states require Phase 3's encrypted repository and storage-failure tests. The in-memory adapter is not a substitute for that gate. Multi-tab concurrency also remains a Phase 3 design gate.
 
 ## 5. Phase 3 — Security and encrypted local persistence
 
@@ -129,6 +139,26 @@ Do not select security parameters or alter backup/recovery semantics implicitly 
 - Security design and KDF parameters are documented and reviewed.
 
 **Gate:** Do not use real personal data until encryption, recovery, persistence and lock tests pass.
+
+### Phase 3 execution notes — first increment (not complete)
+
+- Added Dexie and a versioned ciphertext-only storage foundation. Physical records have fresh opaque random IDs and no date/period/status/tag indexes. A small metadata record holds an opaque vault ID, revision and encrypted manifest, not observation fields or credentials.
+- Added Web Crypto AES-256-GCM DEK generation, JSON encryption/decryption and independent DEK wrapping/unwrapping primitives. Each encryption/wrap requests a fresh random 96-bit IV; format, record identity and vault/operation context are authenticated. Normal unwrapping returns a non-exportable session key; authenticated credential rewrapping can explicitly request a short-lived exportable key. PIN/recovery derivation is **not** implemented or implicitly configured.
+- Added validation before replacement and after decryption, including unique date/period and observation IDs, valid date-only values, statuses, historical tag snapshots and note-only records. The authenticated manifest verifies the expected collection of physical records before exposing observations.
+- Replacements validate/encrypt before the IndexedDB transaction, then atomically compare revisions and replace records/manifest. Completion is acknowledged only after the full Dexie transaction completes. Failed record or metadata writes roll back; no error path resets/deletes the database. Stale cross-tab writers cannot silently overwrite a newer revision.
+- Added explicit rejection of unsupported database/payload versions and a versioned migration entry point. The initial schema is v1; there is no released older encrypted format to migrate. Transactional migration rollback is tested, but this is not a claim of compatibility with an earlier production format.
+- Added Settings storage health, origin-level usage/quota estimates and an explicit user-triggered persistent-storage request. Unsupported APIs, permission refusal and errors are visible. Permission does not save demo observations, prevent manual clearing or replace backups.
+- Added synthetic tests for encryption/key wrapping, input validation, raw ciphertext storage, duplicate prevention, rollback, wrong-key/corrupt-data preservation, unsupported versions, transaction completion and concurrent writers. Chromium also exercises native IndexedDB in two tabs and reopening committed records after reload. Unit tests use fake IndexedDB; real-device quota exhaustion and interrupted migrations still need device-level testing.
+- **Activation remains gated:** the application still uses the Phase 2 in-memory observation provider. The encrypted repository is exercised directly by tests, not activated through a bypass/debug route. Do not use it directly for real records: credential setup must atomically associate recoverable wrapped keys with the vault before activation. Existing demo entries are not migrated or silently persisted.
+- **Next increment:** record the minimum-performance physical Android device and run/review the PIN KDF benchmark against the selected Android 13 / Chrome 159 baseline; agree the recovery encoding/checksum and cross-tab lock/failed-draft behavior; then implement credential metadata, setup/unlock/recovery and changes, persisted throttling, session lock coordination and encrypted-provider integration. Do not mark Phase 3 complete or enable real health data until those gates and acceptance tests pass.
+
+### Phase 3 follow-up — platform baseline and benchmark tool
+
+- Recorded the user-selected Android 13+ / Chrome for Android 159+ baseline in shared configuration and the requirements/architecture docs. Actual-device certification remains pending; “latest Chrome” is not used as a moving minimum.
+- Added an explicit local Settings KDF benchmark using public synthetic input and native PBKDF2-HMAC-SHA-256. The 600,000-iteration workload is an OWASP-guided candidate for measurement, not a production credential policy. There is one warm-up and three sequential timed derivations; reports show min/median/max and individual samples.
+- No real PIN is accepted, no key material is exposed and no benchmark result/browser identification is automatically stored or transmitted. Backgrounding, navigation and Stop invalidate incomplete runs; native operations already in progress must settle before another run begins. Reports do not claim target-device verification.
+- Added deterministic service/component tests plus a native Chromium benchmark E2E test. Desktop/CI test results must not be presented as Android measurements or used to approve production KDF parameters.
+- See [Platform baseline and local KDF benchmark](platform-and-kdf-benchmark.md) for the physical-device procedure. No phone measurements or production KDF approval are recorded yet; the observation UI remains demo-only.
 
 ## 6. Phase 4 — Backup, restore and exports
 

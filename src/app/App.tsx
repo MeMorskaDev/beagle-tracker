@@ -2,6 +2,7 @@ import { HashRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
 import CalendarPage from '../pages/CalendarPage'
 import SettingsPage from '../pages/SettingsPage'
 import { ThemeProvider } from './ThemeProvider'
+import { ObservationProvider } from './ObservationProvider'
 
 function AppFrame() {
   return (
@@ -68,7 +69,9 @@ export default function App() {
   return (
     <HashRouter>
       <ThemeProvider>
-        <AppFrame />
+        <ObservationProvider>
+          <AppFrame />
+        </ObservationProvider>
       </ThemeProvider>
     </HashRouter>
   )

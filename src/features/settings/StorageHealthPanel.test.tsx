@@ -1,0 +1,81 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import StorageHealthPanel from './StorageHealthPanel'
+
+function storageApi(value: unknown) {
+  vi.stubGlobal('navigator', { storage: value })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+describe('storage health settings', () => {
+  it('requests permission only on click and explicitly distinguishes it from saving', async () => {
+    let granted = false
+    const persist = vi.fn(async () => {
+      granted = true
+      return true
+    })
+    storageApi({
+      persisted: async () => granted,
+      persist,
+      estimate: async () => ({ usage: 1048576, quota: 10485760 }),
+    })
+    render(<StorageHealthPanel />)
+    expect(await screen.findByText('Best effort')).toBeInTheDocument()
+    expect(screen.getByText('1 MB')).toBeInTheDocument()
+    expect(persist).not.toHaveBeenCalled()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    )
+    expect(await screen.findByText('Persistent')).toBeInTheDocument()
+    expect(screen.getByText(/permission granted/)).toHaveTextContent(
+      'does not save demo entries',
+    )
+    expect(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    ).toBeDisabled()
+  })
+
+  it('shows denied permission rather than implying persistence', async () => {
+    storageApi({ persisted: async () => false, persist: async () => false })
+    render(<StorageHealthPanel />)
+    await screen.findByText('Best effort')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    )
+    expect(await screen.findByText(/did not grant/)).toBeInTheDocument()
+    expect(screen.getByText('Best effort')).toBeInTheDocument()
+  })
+
+  it('handles unavailable APIs and errors without resetting data', async () => {
+    storageApi(undefined)
+    const { unmount } = render(<StorageHealthPanel />)
+    await screen.findByText('Persistence API unavailable')
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    )
+    expect(
+      await screen.findByText(/does not support persistent/),
+    ).toBeInTheDocument()
+    unmount()
+    storageApi({
+      persisted: async () => {
+        throw new Error('Synthetic storage error')
+      },
+    })
+    render(<StorageHealthPanel />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'has not been reset',
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByText(/permission or status could not be checked/),
+      ).toBeInTheDocument(),
+    )
+  })
+})

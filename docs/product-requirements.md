@@ -172,6 +172,8 @@ Counting rules:
 - If C appears in both Morning and Evening, count two C occurrences.
 - A day with Morning Good and Evening C contributes one Good period and one symptom period.
 - Two blank periods contribute two unrecorded periods.
+- A note-only period also contributes one unrecorded period: this count measures missing status, not missing notes.
+- Include every date in the selected month, including future dates, in the unrecorded total.
 - The summary counts observations in the selected month only.
 - Historical tag snapshots must remain represented, including tags no longer active in YAML.
 
@@ -313,7 +315,7 @@ Request persistent storage during initial setup where supported. Warn if not gra
 
 - Primary supported browser: Android Chrome.
 - Development/admin and backup use: desktop Chrome.
-- Target Android 10+ with a modern Chrome version supporting required APIs.
+- User-selected compatibility baseline: Android 13+ with Chrome for Android 159+, supporting required APIs. Actual physical-device certification is still required; do not infer equivalent performance from OS/browser version alone.
 - Feature-detect browser APIs and provide graceful fallback where feasible.
 - Firefox and Samsung Internet are unsupported in Phase 1; show a friendly compatibility message rather than allowing a broken experience.
 - No horizontal scrolling at supported screen sizes.
