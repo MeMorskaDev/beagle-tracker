@@ -1,0 +1,233 @@
+@import 'tailwindcss';
+@config '../tailwind.config.js';
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: #243c38;
+  background: #f5f8f7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --page: #f5f8f7;
+  --surface: #ffffff;
+  --ink: #243c38;
+  --muted: #647a75;
+  --line: #dce7e3;
+  --accent: #247a69;
+  --accent-soft: #e5f1ed;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #479987;
+  outline-offset: 3px;
+}
+
+.dark {
+  color-scheme: dark;
+  --page: #172421;
+  --surface: #202f2b;
+  --ink: #e8f1ee;
+  --muted: #b2c2bd;
+  --line: #3b4d47;
+  --accent: #8bc9b7;
+  --accent-soft: #2d423b;
+}
+
+.app-shell {
+  width: min(100%, 960px);
+  margin-inline: auto;
+  color: var(--ink);
+}
+
+.app-header {
+  display: flex;
+  min-height: 84px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+}
+
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-link {
+  border-radius: 999px;
+  padding: 10px 15px;
+  color: var(--muted);
+  font-size: 0.925rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.nav-link:hover,
+.nav-link-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.main-content {
+  min-height: calc(100vh - 148px);
+  padding-block: clamp(44px, 8vw, 88px);
+}
+
+.page-intro {
+  max-width: 660px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 750;
+  letter-spacing: 0.12em;
+}
+
+.page-intro h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5.3vw, 3.35rem);
+  font-weight: 650;
+  letter-spacing: -0.055em;
+  line-height: 1.1;
+}
+
+.intro-copy {
+  max-width: 530px;
+  margin: 18px auto 0;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
+.calendar-placeholder {
+  display: flex;
+  max-width: 570px;
+  flex-direction: column;
+  align-items: center;
+  margin: clamp(36px, 7vw, 64px) auto 0;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(28px, 6vw, 48px);
+  background: var(--surface);
+  box-shadow: 0 18px 48px rgb(34 70 60 / 6%);
+  text-align: center;
+}
+
+.placeholder-icon {
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.placeholder-icon svg {
+  width: 40px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.calendar-placeholder .eyebrow {
+  margin-bottom: 8px;
+}
+
+.calendar-placeholder h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.calendar-placeholder > p:not(.eyebrow) {
+  max-width: 420px;
+  margin: 12px 0 22px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.phase-label {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 7px 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.app-footer {
+  border-top: 1px solid var(--line);
+  padding-block: 18px 24px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .app-header {
+    min-height: 72px;
+  }
+
+  .nav-link {
+    padding: 9px 11px;
+    font-size: 0.85rem;
+  }
+}

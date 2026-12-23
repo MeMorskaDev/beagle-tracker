@@ -1,0 +1,45 @@
+{
+  "name": "beagle-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A local-first personal gut-health activity tracker.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write src \"*.{ts,tsx,json,html,js,mjs}\" \".github/**/*.yml\"",
+    "format:check": "prettier --check src \"*.{ts,tsx,json,html,js,mjs}\" \".github/**/*.yml\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "globals": "^16.5.0",
+    "jsdom": "^31.3.0",
+    "@playwright/test": "^1.58.2",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.56.1",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  }
+}
