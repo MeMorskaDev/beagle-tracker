@@ -10,6 +10,7 @@ import {
 import type { Observation, TagConfiguration } from '../domain/types'
 import { useObservations } from '../app/ObservationProvider'
 import DayEditor, { SaveStatus } from '../features/observations/DayEditor'
+import MonthlyExportPanel from '../features/backup/MonthlyExportPanel'
 import MonthlySummary from '../features/summary/MonthlySummary'
 import {
   loadTagConfiguration,
@@ -175,8 +176,8 @@ export default function CalendarPage() {
         </p>
       ) : (
         <p className="encrypted-note">
-          Encrypted on this device. Manual backups are not available yet —
-          clearing browser data or losing this device will lose observations.
+          Encrypted on this device. Create manual backups in Settings — clearing
+          browser data or losing this device can lose observations without one.
         </p>
       )}
       <SaveStatus />
@@ -301,6 +302,14 @@ export default function CalendarPage() {
       </div>
 
       <MonthlySummary observations={observations} {...displayedMonth} />
+      {tagConfigState.status === 'ready' && (
+        <MonthlyExportPanel
+          year={displayedMonth.year}
+          month={displayedMonth.month}
+          observations={observations}
+          config={tagConfigState.result.config}
+        />
+      )}
       {!observations.length && (
         <section className="welcome-hint" aria-label="Getting started">
           <h2>Your calendar is ready</h2>

@@ -207,7 +207,7 @@ A complete backup contains:
 
 Do not include the application PIN. Do not include plaintext encryption keys or recovery keys.
 
-See `backup-and-export.md` for encrypted container structure and restore semantics.
+Implemented full-backup format version 1 (`beagle-backup`) stores observations, tag definitions, export timestamp, app metadata and compatibility metadata; monthly exports use a distinct `beagle-monthly-export` format with a `YYYY-MM` month identifier. Encrypted exports wrap these documents in a `beagle-encrypted-container` with PBKDF2-HMAC-SHA-256 600,000 iterations, a unique 128-bit salt, AES-256-GCM with a unique 96-bit IV and KDF metadata. Restore replaces observations only and preserves current credentials, preferences and reminder metadata. See `backup-and-export.md` §11 for the exact structure, validation limits and restore/round-trip semantics.
 
 ## 11. Data retention and deletion
 

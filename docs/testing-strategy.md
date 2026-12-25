@@ -117,6 +117,8 @@ The local KDF benchmark has deterministic tests for its fixed synthetic-input wo
 - Share API and download fallback.
 - Backup reminder updates only after successful export.
 
+Phase 4 automated coverage includes encrypted/plaintext full-backup round-trips with the production 600,000-iteration backup KDF, wrong-password/corrupt-ciphertext/tampered-envelope rejection, unsupported versions, malformed/duplicate/oversized-note/tag-definition validation, monthly JSON month scoping and encryption, CSV UTF-8/quoting/formula-prefix rules, PNG content/exclusion/light-background checks via an injected Canvas 2D recorder, share/download fallback behaviour including cancelled/failed sharing, reminder metadata scheduling/dismissal/interval/enablement and last-backup-update rules, observation-store restore serialization/failure handling, and component flows for backup warnings, restore preview/confirmation/cancellation, and monthly export panels. Chromium E2E (`tests/e2e/backup.spec.ts`) exports an encrypted backup, checks reminder metadata only after successful delivery, downloads monthly CSV/PNG, restores on a clean browser profile with wrong-password rejection first, confirms replacement, verifies restored notes/status, and confirms restore did not alter backup metadata. Physical Android Chrome export/restore and share-sheet verification remains a release check.
+
 ## 7. UI/component tests
 
 - Calendar month navigation.

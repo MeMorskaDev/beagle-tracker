@@ -1,4 +1,8 @@
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import { APP_VERSION } from '../config/app-meta'
 import { useTheme, type TextSize, type Theme } from '../app/ThemeProvider'
+import BackupSettingsPanel from '../features/backup/BackupSettingsPanel'
 import SecuritySettingsPanel from '../features/security/SecuritySettingsPanel'
 import StorageHealthPanel from '../features/settings/StorageHealthPanel'
 import KdfBenchmarkPanel from '../features/settings/KdfBenchmarkPanel'
@@ -12,6 +16,17 @@ function formatOption(value: string): string {
 
 export default function SettingsPage() {
   const { theme, setTheme, textSize, setTextSize } = useTheme()
+  const location = useLocation()
+
+  useEffect(() => {
+    const state = location.state as { focusBackup?: boolean } | null
+    if (!state?.focusBackup) return
+    const target = document.getElementById('backup')
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'start' })
+    }
+    target?.focus()
+  }, [location.state])
 
   return (
     <section className="settings-page" aria-labelledby="settings-title">
@@ -57,15 +72,12 @@ export default function SettingsPage() {
         </div>
       </fieldset>
 
+      <BackupSettingsPanel />
       <SecuritySettingsPanel />
       <StorageHealthPanel />
       <KdfBenchmarkPanel />
 
-      <p className="settings-future">
-        Observations are encrypted on this device. Manual backups are not
-        implemented yet; clearing browser data or losing the device will lose
-        observations.
-      </p>
+      <p className="settings-future">Beagle version {APP_VERSION}</p>
     </section>
   )
 }

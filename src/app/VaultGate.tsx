@@ -9,6 +9,7 @@ import type { UnlockedVaultSession } from '../services/security/vault-service'
 import { VaultService } from '../services/security/vault-service'
 import { requestPersistentStorage } from '../services/storage/storage-health'
 import { VaultAlreadyExistsError } from '../services/storage/errors'
+import { BackupStatusProvider } from './BackupStatusProvider'
 import { ObservationProvider } from './ObservationProvider'
 import { VaultSessionProvider } from './VaultSessionProvider'
 import { lockAfterPendingWrites } from './vault-lock'
@@ -232,7 +233,9 @@ export default function VaultGate({
       clearLockError={() => setLockError('')}
     >
       <ObservationProvider store={gate.active.store}>
-        <AppFrame />
+        <BackupStatusProvider>
+          <AppFrame />
+        </BackupStatusProvider>
       </ObservationProvider>
     </VaultSessionProvider>
   )

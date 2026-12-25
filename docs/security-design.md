@@ -178,4 +178,12 @@ Implemented safeguards:
 - Temporary binary plaintext buffers are cleared on a best-effort basis. JavaScript strings/objects and CryptoKey references cannot be guaranteed to be erased from process memory; locking drops application-owned references and unmounts decrypted state.
 - Setup requests persistent storage when supported; Settings shows origin storage estimates and allows a user-triggered persistent-storage request. This reduces eviction risk but is not a durability guarantee or backup.
 
-Still pending for later phases: full backup/restore and monthly exports (Phase 4), PWA/service-worker/offline policy (Phase 5), CSP and full physical-device end-to-end release testing (Phase 6). Synthetic tests and the recorded KDF benchmark do not replace physical-device release testing.
+Phase 4 adds encrypted and plaintext manual backups, full restore and monthly exports without changing the vault credential model:
+
+- Full backups exclude PIN, recovery key, DEK/session keys, wrapped credentials, backup password, preferences and reminder metadata. Restore replaces observations only; vault credentials and throttling state remain unchanged.
+- Encrypted backups and encrypted monthly JSON use a separate backup password, PBKDF2-HMAC-SHA-256 at 600,000 iterations with a unique 128-bit salt, and AES-256-GCM with a fresh 96-bit IV and authenticated container metadata. KDF parameters are stored in the container for decryption; the password is never stored. Wrong password, tampered ciphertext and envelope mismatches fail closed before any database write.
+- Restore validates/decrypts and shows a preview before confirmation, then uses the same atomic encrypted repository transaction and revision compare-and-swap; failures leave existing ciphertext/data unchanged.
+- CSV and plaintext JSON/PNG exports are generated locally and warned clearly. CSV formula prefixes are neutralised; PNG excludes notes and security data. Sharing/downloads never upload to a server and only report share success after the browser API resolves.
+- Monthly exports do not update the last-backup timestamp; only successful full-backup delivery updates reminder metadata (stored as non-sensitive localStorage metadata).
+
+Still pending for later phases: PWA/service-worker/offline policy (Phase 5), CSP and full physical-device end-to-end release testing (Phase 6). Synthetic tests and the recorded KDF benchmark do not replace physical-device release testing.

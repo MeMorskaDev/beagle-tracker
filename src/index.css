@@ -696,6 +696,7 @@ button:disabled {
   background: var(--surface);
 }
 .monthly-summary summary,
+.monthly-export summary,
 .period-note summary {
   cursor: pointer;
   min-height: 44px;
@@ -1007,6 +1008,147 @@ button:disabled {
 .settings-future {
   margin: 18px 4px 0;
   text-align: center;
+}
+
+.backup-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.backup-reminder p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.backup-reminder-actions,
+.export-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.backup-reminder-actions .today-button,
+.export-actions .today-button,
+.export-actions .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0;
+  text-decoration: none;
+}
+
+.backup-settings {
+  margin: 24px 0;
+}
+
+.backup-settings h3,
+.monthly-export h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.export-section,
+.backup-restore,
+.backup-reminder-settings {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.backup-settings .vault-warning,
+.monthly-export .vault-warning {
+  margin: 12px 0;
+}
+
+.backup-settings .security-form .primary-button,
+.monthly-export .security-form .primary-button {
+  margin-top: 8px;
+  align-self: flex-start;
+}
+
+.backup-settings > .today-button,
+.backup-restore > .today-button,
+.export-section > .today-button {
+  margin-left: 0;
+}
+
+.backup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.backup-field label {
+  font-weight: 700;
+}
+
+.backup-file-input {
+  padding: 8px;
+}
+
+.backup-result {
+  overflow-wrap: anywhere;
+}
+
+.backup-preview {
+  margin-top: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  background: var(--page);
+}
+
+.backup-preview h3 {
+  margin-top: 0;
+}
+
+.backup-preview-details,
+.backup-reminder-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  margin: 12px 0;
+}
+
+.backup-preview-details dd,
+.backup-reminder-dates dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+.backup-reminder-toggle {
+  margin-top: 0;
+}
+
+.monthly-export {
+  margin-top: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+  background: var(--surface);
+}
+
+.monthly-export-body {
+  padding-top: 6px;
+}
+
+.monthly-export .security-form {
+  margin-top: 12px;
+}
+
+.monthly-export .export-section > .today-button {
+  margin-left: 0;
 }
 
 @media (max-width: 480px) {

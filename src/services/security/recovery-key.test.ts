@@ -54,7 +54,10 @@ describe('recovery key encoding and checksum', () => {
     expect(() => normalizeRecoveryKey(key.replace(/^./, 'U'))).toThrow(
       RecoveryKeyFormatError,
     )
-    const wrongChecksum = key.slice(0, -1) + (key.at(-1) === '0' ? '1' : '0')
+    const checksumStart = key.length - 4
+    const replacement = key[checksumStart] === 'A' ? 'B' : 'A'
+    const wrongChecksum =
+      key.slice(0, checksumStart) + replacement + key.slice(checksumStart + 1)
     expect(() => normalizeRecoveryKey(wrongChecksum)).toThrow(
       RecoveryKeyFormatError,
     )

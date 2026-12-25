@@ -120,4 +120,81 @@ describe('observation write service', () => {
     expect(released).toBe(true)
     expect(store.getSnapshot().saveState).toBe('saved')
   })
+
+  it('replaces all observations only after restore commits and preserves old data on failure', async () => {
+    const initial: Observation[] = [
+      {
+        id: 'old',
+        date: '2026-01-01',
+        period: 'morning',
+        status: { kind: 'good' },
+        createdAt: '2026-01-01T08:00:00.000Z',
+        updatedAt: '2026-01-01T08:00:00.000Z',
+      },
+    ]
+    const restored: Observation[] = [
+      {
+        id: 'restored',
+        date: '2026-02-02',
+        period: 'evening',
+        status: { kind: 'good' },
+        createdAt: '2026-02-02T20:00:00.000Z',
+        updatedAt: '2026-02-02T20:00:00.000Z',
+      },
+    ]
+    const pending = deferred()
+    const repository = {
+      replaceAll: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Synthetic restore failure'))
+        .mockImplementationOnce(async () => {
+          await pending.promise
+        }),
+    }
+    const store = new ObservationStore(repository, initial, 'encrypted')
+
+    await expect(store.restoreAll(restored)).rejects.toThrow(
+      'Synthetic restore failure',
+    )
+    expect(store.getSnapshot().observations).toEqual(initial)
+    expect(store.getSnapshot().saveState).toBe('idle')
+
+    const restoring = store.restoreAll(restored)
+    await Promise.resolve()
+    expect(store.getSnapshot().observations).toEqual(initial)
+    pending.resolve()
+    await restoring
+    expect(store.getSnapshot().observations).toEqual(restored)
+    expect(store.getSnapshot().saveState).toBe('saved')
+    expect(store.getSnapshot().observations).not.toBe(restored)
+  })
+
+  it('queues restore after earlier writes so a stale write cannot overwrite restored data', async () => {
+    const first = deferred()
+    const committed: Observation[][] = []
+    const repository = {
+      replaceAll: vi.fn(async (records: Observation[]) => {
+        if (committed.length === 0) await first.promise
+        committed.push(records)
+      }),
+    }
+    const store = new ObservationStore(repository, [], 'encrypted')
+    const restored: Observation[] = [
+      {
+        id: 'restored',
+        date: '2026-03-03',
+        period: 'morning',
+        status: { kind: 'good' },
+        createdAt: '2026-03-03T08:00:00.000Z',
+        updatedAt: '2026-03-03T08:00:00.000Z',
+      },
+    ]
+    store.edit('2026-03-04', 'morning', { kind: 'good' })
+    const restoring = store.restoreAll(restored)
+    first.resolve()
+    await restoring
+    expect(committed).toHaveLength(2)
+    expect(committed[1]).toEqual(restored)
+    expect(store.getSnapshot().observations).toEqual(restored)
+  })
 })

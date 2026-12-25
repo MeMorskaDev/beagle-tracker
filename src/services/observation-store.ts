@@ -98,6 +98,25 @@ export class ObservationStore {
     })
   }
 
+  /**
+   * Replace the complete collection after a validated backup restore.
+   * Existing in-memory observations stay visible until the repository commits,
+   * and a failed replacement leaves them unchanged. Queued earlier writes
+   * cannot overwrite the restore because they run before it in this queue.
+   */
+  async restoreAll(observations: readonly Observation[]): Promise<void> {
+    const candidate = structuredClone(observations) as Observation[]
+    const operation = this.queue.then(async () => {
+      await this.repository.replaceAll(candidate)
+      this.revision += 1
+      this.publish({ observations: candidate, saveState: this.savedState() })
+    })
+    this.queue = operation.catch(() => {
+      /* Keep the queue usable after failure. */
+    })
+    return operation
+  }
+
   /** Locking waits for all queued and in-flight replacements to settle. */
   async waitForPendingWrites(): Promise<void> {
     while (true) {

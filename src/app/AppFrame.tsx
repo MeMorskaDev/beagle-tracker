@@ -1,6 +1,7 @@
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import CalendarPage from '../pages/CalendarPage'
 import SettingsPage from '../pages/SettingsPage'
+import BackupReminderBanner from '../features/backup/BackupReminderBanner'
 import { useVaultSession } from './VaultSessionProvider'
 
 export default function AppFrame() {
@@ -64,6 +65,7 @@ export default function AppFrame() {
       </header>
 
       <main className="main-content">
+        <BackupReminderBanner />
         {lockError && (
           <div role="alert" className="configuration-warning lock-error">
             {lockError}{' '}
@@ -82,7 +84,7 @@ export default function AppFrame() {
         </Routes>
       </main>
       <footer className="app-footer">
-        Stored encrypted on this device. Backups arrive in Phase 4.
+        Stored encrypted on this device. Back up regularly from Settings.
       </footer>
     </div>
   )

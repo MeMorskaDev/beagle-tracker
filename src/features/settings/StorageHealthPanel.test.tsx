@@ -1,6 +1,15 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BackupStatusProvider } from '../../app/BackupStatusProvider'
 import StorageHealthPanel from './StorageHealthPanel'
+
+function renderPanel() {
+  return render(
+    <BackupStatusProvider>
+      <StorageHealthPanel />
+    </BackupStatusProvider>,
+  )
+}
 
 function storageApi(value: unknown) {
   vi.stubGlobal('navigator', { storage: value })
@@ -22,7 +31,7 @@ describe('storage health settings', () => {
       persist,
       estimate: async () => ({ usage: 1048576, quota: 10485760 }),
     })
-    render(<StorageHealthPanel />)
+    renderPanel()
     expect(await screen.findByText('Best effort')).toBeInTheDocument()
     expect(screen.getByText('1 MB')).toBeInTheDocument()
     expect(persist).not.toHaveBeenCalled()
@@ -40,7 +49,7 @@ describe('storage health settings', () => {
 
   it('shows denied permission rather than implying persistence', async () => {
     storageApi({ persisted: async () => false, persist: async () => false })
-    render(<StorageHealthPanel />)
+    renderPanel()
     await screen.findByText('Best effort')
     fireEvent.click(
       screen.getByRole('button', { name: 'Request persistent storage' }),
@@ -51,7 +60,7 @@ describe('storage health settings', () => {
 
   it('handles unavailable APIs and errors without resetting data', async () => {
     storageApi(undefined)
-    const { unmount } = render(<StorageHealthPanel />)
+    const { unmount } = renderPanel()
     await screen.findByText('Persistence API unavailable')
     fireEvent.click(
       screen.getByRole('button', { name: 'Request persistent storage' }),
@@ -65,7 +74,7 @@ describe('storage health settings', () => {
         throw new Error('Synthetic storage error')
       },
     })
-    render(<StorageHealthPanel />)
+    renderPanel()
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'has not been reset',
     )

@@ -173,3 +173,60 @@ Reject malformed files without changing current data. Provide an understandable 
 - PNG contains the calendar, legend and summary, excludes notes and uses a light background.
 - Web Share API is used where supported; download fallback works.
 - Reminder timestamp changes only after successful export.
+
+## 11. Phase 4 implementation decisions and format
+
+These decisions resolve the Phase 4 gates in `implementation-plan.md`.
+
+### Backup scope and restore preservation
+
+- A full backup contains `data.observations` (all observations, Morning/Evening records, notes, statuses and embedded historical tag snapshots) and `data.tagDefinitions` (current public tag definitions, including inactive definitions where configured). If the public tag YAML is unavailable at export time, tag definitions are derived from stored historical snapshots so meaning is still preserved.
+- Full backups also contain `format`, `formatVersion` (currently `1`), `kind`, `exportedAt`, `app` (`name: "Beagle"`, `version`), and `compatibility` (`sourceDatabaseVersion` and `observationFormatVersion: 1`). The JSON backup format version is independent of the IndexedDB schema version.
+- Full backups never contain the PIN, recovery key, DEK/session key, wrapped-key metadata, backup password, UI preferences or backup-reminder metadata.
+- Full restore replaces the observation collection only. The current vault credentials (PIN and recovery wrappers, vault ID, throttling state), theme/text-size preferences, auto-lock preference and backup-reminder settings are preserved. Restore does not merge records and does not update the last-successful-backup timestamp.
+- Validation, decryption and preview happen before any change. Replacement uses the existing encrypted repository's atomic Dexie readwrite transaction and revision compare-and-swap. The observation store queues restore behind earlier writes; if validation, decryption, quota, transaction or comparison fails, existing observations remain unchanged and the UI keeps the previous data.
+
+### Encrypted container and KDF
+
+- Encrypted full backups and encrypted monthly JSON use one JSON container format (`format: "beagle-encrypted-container"`, `formatVersion: 1`) with `kind` set to `"full-backup"` or `"monthly-export"`.
+- Password derivation reuses the reviewed native Web Crypto parameters: **PBKDF2-HMAC-SHA-256, 600,000 iterations**, with a fresh random **128-bit salt** per export, deriving a non-extractable AES-256-GCM key used only for backup payload encryption/decryption. The container records the KDF algorithm, hash, derived-key type and iterations.
+- Payload encryption uses **AES-256-GCM** with a fresh random **96-bit IV** and a 128-bit authentication tag. Additional authenticated data binds the Beagle encryption format version, `"backup-container"`, container format version and `kind`. The inner document must also match the outer `exportedAt`, app name/version and kind envelope metadata.
+- A separate backup password is required. New exports require at least 8 characters; import accepts any non-empty password attempt and reports a generic wrong-password-or-damaged-file error. Passwords are never stored, logged or included in files.
+- Monthly encrypted JSON uses the same backup-password container workflow but carries the `"monthly-export"` kind and `"beagle-monthly-export"` inner format, plus a `YYYY-MM` month identifier. Plaintext monthly JSON is also a distinct `"beagle-monthly-export"` document. Monthly exports are rejected as full-backup restores.
+- Derived files are named `beagle-backup-<UTC timestamp>.encrypted.json` / `.plaintext.json` and `beagle-monthly-<YYYY-MM>.encrypted.json` / `.plaintext.json`.
+
+### Import validation and limits
+
+- Input must be valid JSON with a recognised format and supported format version. Unknown formats, unsupported versions, monthly exports selected for full restore, duplicate observation IDs or date/period identities, invalid dates/periods/statuses/tag snapshots, invalid tag definitions, non-ISO timestamps, and non-string notes are rejected before any data changes.
+- Notes are limited to 10,000 characters and must not contain NUL characters. Files are limited to 100,000 observations and 500 tag definitions. Unknown extra fields are stripped rather than executed or stored; React rendering remains escaped.
+- Decrypted payload authentication failure, envelope metadata mismatch and tampered ciphertext produce the same generic password/damage error. Error messages never include note content, dates, passwords or keys.
+
+### Monthly CSV
+
+- Columns: `date,period,status,tag_ids,tag_codes,tag_names,note,created_at,updated_at`.
+- One row per recorded Morning or Evening observation (including note-only periods with `status` set to `note-only`). Unrecorded periods are not emitted as rows; the calendar monthly summary represents them.
+- Tag IDs/codes/names are joined with `|` in their snapshot order. Records are sorted by date, then Morning before Evening.
+- Formatting is RFC 4180-style: fields containing quotes, commas, CR or LF are double-quoted, embedded quotes are doubled, and rows use CRLF. Files are UTF-8 (`text/csv;charset=utf-8`) without a BOM.
+- **Spreadsheet formula safety:** any cell whose first character is `=`, `+`, `-`, `@`, tab or carriage return is prefixed with one apostrophe before quoting. This avoids formula execution at the cost of that visible apostrophe for affected cells; ordinary dates, periods, statuses and timestamps are unaffected.
+- The UI shows a plaintext sensitive-data warning and requires acknowledgement before CSV export.
+
+### Monthly PNG
+
+- Generated locally with Canvas 2D at 1400px width and a light `#f5f8f7` background independent of the active app theme.
+- Includes the Beagle geometric mark and wordmark, month/year heading, Monday-first full month grid, day numbers, Morning/Evening indicators, Good check or coloured tag-code badges, active plus historical tag legend, and monthly summary with Good/Symptom/Unrecorded counts and per-tag frequencies. The filename is `beagle-<YYYY-MM>.png`.
+- Notes, note indicators, PIN, recovery key and all security data are excluded. Footer text states notes and security data are not included.
+
+### Sharing and downloads
+
+- `navigator.canShare({ files })` is checked before calling `navigator.share({ files })`.
+- If sharing is unsupported, file sharing returns false, or share rejects, a download fallback is attempted. An `AbortError` (user cancelled) falls back to download and the UI says sharing was cancelled; other share failures say sharing was unavailable and the file was downloaded. The UI only reports share success after the share promise resolves.
+- If both share and download fallback fail, no success is reported and the backup timestamp is not updated.
+- A resolved share or completed fallback download counts as a successful file export for the last-backup timestamp. Monthly exports do not change backup-reminder metadata.
+
+### Backup reminders and storage health
+
+- Reminder metadata is stored in `localStorage` under `beagle:backup-metadata:v1` and contains only `enabled`, `intervalDays`, `initializedAt`, optional `lastBackupAt`, `nextReminderAt` and optional `dismissedOnDate`. It never contains health data.
+- Default interval is 30 days; Settings offers 7, 14, 30, 60 or 90 days and an enable/disable control. Invalid/corrupt stored metadata falls back to defaults without crashing.
+- When overdue, a nonintrusive banner appears on app open after unlock with Dismiss and Export backup actions. Dismiss hides it for the rest of the local calendar day; the next day it remains overdue if still not backed up. No push/background reminders are used.
+- Only a successful full-backup export updates `lastBackupAt` and recomputes `nextReminderAt = lastBackupAt + intervalDays`.
+- Storage health shows Healthy/Warning/Error: Error when storage APIs cannot be read, Warning when persistent storage is not granted/supported or estimated origin usage is at least 85% of quota, otherwise Healthy. It also shows persistence policy, usage/quota estimates, last successful backup and next reminder.
