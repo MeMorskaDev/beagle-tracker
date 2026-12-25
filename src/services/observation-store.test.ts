@@ -98,4 +98,26 @@ describe('observation write service', () => {
     )
     expect(store.getSnapshot().observations).toHaveLength(2)
   })
+
+  it('reports Saved in encrypted mode only after the write commits', async () => {
+    const first = deferred()
+    const store = new ObservationStore(
+      { replaceAll: () => first.promise },
+      [],
+      'encrypted',
+    )
+    store.edit('2026-01-01', 'morning', { kind: 'good' })
+    expect(store.getSnapshot().saveState).toBe('saving')
+    const pending = store.waitForPendingWrites()
+    let released = false
+    void pending.then(() => {
+      released = true
+    })
+    await Promise.resolve()
+    expect(released).toBe(false)
+    first.resolve()
+    await pending
+    expect(released).toBe(true)
+    expect(store.getSnapshot().saveState).toBe('saved')
+  })
 })

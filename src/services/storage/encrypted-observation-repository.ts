@@ -1,6 +1,7 @@
 import { validateObservationCollection } from '../../domain/observation-validation'
 import type { Observation } from '../../domain/types'
 import type { ObservationRepository } from '../observation-store'
+import type { CredentialMetadata } from '../security/credentials'
 import { decryptJson, encryptJson } from '../security/encryption'
 import {
   VAULT_FORMAT_VERSION,
@@ -20,7 +21,7 @@ import {
 const opaqueId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-function validateMetadata(metadata: VaultMetadata) {
+export function validateVaultMetadata(metadata: VaultMetadata) {
   if (metadata.formatVersion !== VAULT_FORMAT_VERSION)
     throw new UnsupportedVaultVersionError()
   if (
@@ -45,7 +46,7 @@ async function readSnapshot(db: VaultDatabase) {
   }
 }
 
-/** Not wired into the demo: credential setup/unlock must own this lifecycle. */
+/** Used by an unlocked encrypted session; setup/unlock owns this lifecycle. */
 export class EncryptedObservationRepository implements ObservationRepository {
   private queue: Promise<void> = Promise.resolve()
 
@@ -59,8 +60,11 @@ export class EncryptedObservationRepository implements ObservationRepository {
   static async create(
     db: VaultDatabase,
     key: CryptoKey,
+    options: { vaultId?: string; credentials?: CredentialMetadata } = {},
   ): Promise<EncryptedObservationRepository> {
-    const vaultId = crypto.randomUUID()
+    const vaultId = options.vaultId ?? crypto.randomUUID()
+    if (options.credentials && options.credentials.vaultId !== vaultId)
+      throw new VaultIntegrityError()
     const revision = 0
     const manifest = await encryptJson(key, { recordIds: [] }, [
       'manifest',
@@ -68,17 +72,28 @@ export class EncryptedObservationRepository implements ObservationRepository {
       revision,
     ])
     try {
-      await db.transaction('rw', db.records, db.metadata, async () => {
-        if ((await db.metadata.count()) || (await db.records.count()))
-          throw new VaultAlreadyExistsError()
-        await db.metadata.add({
-          id: 'vault',
-          formatVersion: VAULT_FORMAT_VERSION,
-          vaultId,
-          revision,
-          manifest,
-        })
-      })
+      await db.transaction(
+        'rw',
+        db.records,
+        db.metadata,
+        db.credentials,
+        async () => {
+          if (
+            (await db.metadata.count()) ||
+            (await db.records.count()) ||
+            (await db.credentials.count())
+          )
+            throw new VaultAlreadyExistsError()
+          await db.metadata.add({
+            id: 'vault',
+            formatVersion: VAULT_FORMAT_VERSION,
+            vaultId,
+            revision,
+            manifest,
+          })
+          if (options.credentials) await db.credentials.add(options.credentials)
+        },
+      )
     } catch (error) {
       if (error instanceof VaultAlreadyExistsError) throw error
       throw storageError(error)
@@ -99,7 +114,7 @@ export class EncryptedObservationRepository implements ObservationRepository {
       throw new VaultNotInitializedError()
     }
     if (metadataCount !== 1) throw new VaultIntegrityError()
-    validateMetadata(metadata)
+    validateVaultMetadata(metadata)
     const manifest = await decryptJson(key, metadata.manifest, [
       'manifest',
       metadata.vaultId,
@@ -188,7 +203,7 @@ export class EncryptedObservationRepository implements ObservationRepository {
             current.revision !== this.revision
           )
             throw new VaultConflictError()
-          validateMetadata(current)
+          validateVaultMetadata(current)
           // Compare-and-swap is checked under the same IDB readwrite transaction
           // as replacement, so independent tabs cannot silently lose updates.
           await this.db.records.clear()

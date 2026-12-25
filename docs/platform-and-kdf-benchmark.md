@@ -1,34 +1,46 @@
 # Platform baseline and local KDF benchmark
 
-## Agreed compatibility target
+## Agreed compatibility target and recorded device
 
 - Android **13 or newer**.
 - Google Chrome for Android **159 or newer**.
 - Desktop Chrome remains the development/admin browser.
+- Recorded minimum-performance device: **moto g82 5G**, Android **13**, Chrome **159.0.8154.112** (supplied from About Chrome and confirmed by the project owner as the least-capable supported phone).
 
-This is the user-selected baseline, not a completed device certification. A physical phone model has not yet been recorded or measured. OS/browser versions alone do not establish a minimum hardware-performance floor. Do not claim that all Android 13 phones have passed the release tests.
+This records one tested hardware floor; it does not certify every phone with those software versions. Keep Chrome updated. Google's [Android stable version-history API](https://versionhistory.googleapis.com/v1/chrome/platforms/android/channels/stable/versions?pageSize=1), consulted on 2026-12-23, listed version 160.0.8195.60. The requested minimum remains 159; it is not a moving alias for “latest”. Do not downgrade a browser just to obtain a benchmark result.
 
-Keep Chrome updated. Google's [Android stable version-history API](https://versionhistory.googleapis.com/v1/chrome/platforms/android/channels/stable/versions?pageSize=1), consulted on 2026-12-23, listed version 160.0.8195.60. The requested minimum remains 159; it is not a moving alias for “latest”. Do not downgrade a browser just to obtain a benchmark result. Record the actual installed version, and distinguish testing on a newer release from certification of the minimum.
+## Recorded measurements and KDF review
+
+The native benchmark was run on the physical moto g82 5G at normal settings with 70% battery, tab foregrounded. Four reports were collected on 2026-12-25 (one initial plus three repeats):
+
+| Report | Measured at (UTC) | Min (ms) | Median (ms) | Max (ms) |
+|---|---|---:|---:|---:|
+| 1 | 2026-12-25T14:35:26.624Z | 112.70 | 113.20 | 113.70 |
+| 2 | 2026-12-25T14:56:38.611Z | 112.90 | 113.50 | 114.30 |
+| 3 | 2026-12-25T14:57:03.426Z | 113.30 | 114.40 | 116.50 |
+| 4 | 2026-12-25T14:57:27.130Z | 113.00 | 113.10 | 114.30 |
+
+The reports contain only public synthetic input and native `deriveKey` latency. User-agent reduction reports `Android 10; K` and `Chrome/159.0.0.0`; the physical device and operating-system/browser details above were supplied separately as required.
+
+**Security review decision (2026-12-25):** the project owner approved **PBKDF2-HMAC-SHA-256 with 600,000 iterations** deriving non-extractable AES-256-GCM wrapping keys for production PIN and recovery-key credentials. The parameters are stored in credential metadata, and the implementation validates supported algorithms/parameters and fails closed on unsupported formats. Observed median derivation latency was 113.1–114.4 ms on the recorded device; this measurement covers native `deriveKey` only, not complete setup/unlock latency. Full physical-device flow testing remains part of release verification.
 
 ## What is implemented
 
-Open **Settings → PIN KDF benchmark → Run local KDF benchmark**. The benchmark runs native Web Crypto PBKDF2-HMAC-SHA-256 locally, deriving a non-exportable AES-256-GCM key that is immediately discarded. It uses a fixed public synthetic six-digit input and fresh random salts. It does not accept a real PIN, open IndexedDB, read observations, save credentials, or change the encrypted-storage activation state.
+Open **Settings → PIN KDF benchmark → Run local KDF benchmark**. The benchmark remains available for local latency measurement. It runs native Web Crypto PBKDF2-HMAC-SHA-256 locally, deriving a non-exportable AES-256-GCM key that is immediately discarded. It uses a fixed public synthetic six-digit input and fresh random salts. It does not accept a real PIN, open IndexedDB, read observations, save credentials, or change encrypted-storage state.
 
-The benchmark workload is **600,000 iterations**, with **one unmeasured warm-up and three sequential measured derivations**. This workload comes from the PBKDF2-HMAC-SHA-256 recommendation in the [OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2), consulted on 2026-12-23. It is a measurement candidate, **not an approved production KDF policy**, and is not automatically used by setup/unlock. General password-storage guidance alone does not establish the security of this application's six-digit PIN scheme.
+The benchmark workload is **600,000 iterations**, with **one unmeasured warm-up and three sequential measured derivations**. Only `deriveKey` latency is timed with the monotonic `performance.now()` clock. Input import, random-salt generation, credential wrapping, IndexedDB I/O and the rest of unlock are not included. Reports stay in component memory, are visible/selectable for manual copying, and disappear on navigation or reload. No result, key material or browser identifier is automatically stored, logged, downloaded, copied to the clipboard or transmitted. The report always marks target hardware as unverified by the browser itself.
 
-Only `deriveKey` latency is timed with the monotonic `performance.now()` clock. Input import, random-salt generation, credential wrapping, IndexedDB I/O and the rest of unlock are not included. The report lists all three samples and their minimum, median and maximum. It does not estimate attack rates or make strength/certification claims.
-
-Reports stay in component memory, are visible/selectable for manual copying, and disappear on navigation or reload. No result, key material or browser identifier is automatically stored, logged, downloaded, copied to the clipboard or transmitted. The manually copyable report includes the browser-reported user agent; user-agent reduction may hide the real Android version or device model. The report always marks target hardware as unverified.
+Production setup and unlock now use the reviewed KDF parameters. The PIN is six numeric digits; its KEK and the separate recovery-key KEK each use a unique random 128-bit salt and wrap the same AES-256-GCM DEK.
 
 ## Run on the actual phone
 
-1. Use the physical Android 13+ phone, not desktop mobile emulation or a spoofed user agent. Record the phone model, Android version and the complete installed Chrome version from **About Chrome** separately.
+1. Use the physical target phone, not desktop mobile emulation or a spoofed user agent. Record the phone model, Android version and complete installed Chrome version from **About Chrome** separately.
 2. Open Beagle over trusted **HTTPS**, or a properly forwarded localhost development origin. Plain `http://<LAN-IP>` is not a secure context and may not expose Web Crypto. Do not disable browser security checks to run the benchmark.
 3. Close heavy background work, leave the tab visible and note battery-saving/thermal conditions. Tap **Run local KDF benchmark**. No PIN entry is needed.
 4. Wait for all four derivations. **Stop benchmark** stops scheduling further work, but a native derivation already in progress cannot be cancelled. Leaving Settings, backgrounding the tab or a page-hide event invalidates the run. Interrupted runs do not produce partial reports. Concurrent runs in the same page are rejected.
 5. Copy the report manually if needed, then repeat at least twice to check timing variability. Supply the physical-device details and conditions alongside the reports. Do not substitute automated CI/desktop timings for phone measurements.
-6. Review usability on the intended least-capable supported hardware and test the complete setup/unlock flow before approving production parameters. Revisit the candidate or supported hardware floor explicitly if necessary; never silently reduce a production work factor to pass a latency target.
+6. If the supported hardware floor or browser baseline changes, re-run the benchmark and review the production parameters explicitly rather than silently weakening the work factor.
 
-## Still gated
+## Security review status
 
-No physical-device measurements, production KDF selection or security approval have been recorded yet. Recovery encoding/checksum, credential metadata, atomic setup, unlock/recovery and credential-change UI, throttling, lock coordination and activation of the encrypted observation provider remain pending. The app still accepts synthetic demo observations only. The benchmark does not satisfy the Phase 3 real-data gate by itself.
+The Phase 3 KDF question is resolved for the recorded device and baseline. Recovery-key encoding/checksum, credential metadata, atomic setup, unlock/recovery, credential changes, persisted throttling, inactivity/manual locks, exclusive cross-tab session coordination and encrypted observation persistence are implemented with automated coverage. Backup/export, offline service-worker policy and full physical-device end-to-end release testing remain in later phases.

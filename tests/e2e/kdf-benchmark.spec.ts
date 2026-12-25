@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { inspectRawVault, setupFreshApp, unlockWithPin } from './vault'
 
 test('runs the native benchmark locally without approving policy or persisting its report', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 780 })
-  await page.goto('/')
+  await setupFreshApp(page)
   await expect(page.getByText('ⓘ Tags')).toBeVisible()
   await page.getByRole('link', { name: 'Settings' }).click()
   await page.bringToFront()
@@ -14,6 +15,8 @@ test('runs the native benchmark locally without approving policy or persisting i
   const before = await page.evaluate(() =>
     Object.fromEntries(Object.entries(localStorage)),
   )
+  const databasesBefore = await page.evaluate(() => indexedDB.databases())
+  const vaultBefore = await inspectRawVault(page)
   const requests: string[] = []
   page.on('request', (request) => {
     if (['fetch', 'xhr'].includes(request.resourceType()))
@@ -37,13 +40,17 @@ test('runs the native benchmark locally without approving policy or persisting i
   expect(
     await page.evaluate(() => Object.fromEntries(Object.entries(localStorage))),
   ).toEqual(before)
-  expect(await page.evaluate(() => indexedDB.databases())).toEqual([])
+  expect(await page.evaluate(() => indexedDB.databases())).toEqual(
+    databasesBefore,
+  )
+  expect(await inspectRawVault(page)).toEqual(vaultBefore)
   await expect
     .poll(() =>
       page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     )
     .toBe(true)
   await page.reload()
+  await unlockWithPin(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(
     page.getByLabel('Benchmark report (select to copy)'),

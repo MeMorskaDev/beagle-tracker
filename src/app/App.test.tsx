@@ -1,6 +1,17 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import 'fake-indexeddb/auto'
+import { webcrypto } from 'node:crypto'
+import Dexie from 'dexie'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
+import type { SessionCoordinator } from '../services/security/session-coordinator'
+import { VaultService } from '../services/security/vault-service'
 
 vi.mock('../config/tag-config', () => ({
   loadTagConfiguration: vi.fn(async () => ({
@@ -22,18 +33,128 @@ vi.mock('../config/tag-config', () => ({
   TagConfigurationError: class TagConfigurationError extends Error {},
 }))
 
+const names = new Set<string>()
+
+function createCoordinator(): SessionCoordinator {
+  let held = false
+  return {
+    acquire: async () => {
+      if (held) return null
+      held = true
+      return {
+        release: () => {
+          held = false
+        },
+      }
+    },
+  }
+}
+
+function renderApp() {
+  const name = `app-test-${crypto.randomUUID()}`
+  names.add(name)
+  return render(
+    <App
+      service={new VaultService({ dbName: name })}
+      coordinator={createCoordinator()}
+    />,
+  )
+}
+
+async function completeSetup(pin = '123456') {
+  expect(
+    await screen.findByRole('heading', { name: 'Set up your PIN' }),
+  ).toBeInTheDocument()
+  fireEvent.change(screen.getByLabelText('Create PIN'), {
+    target: { value: pin },
+  })
+  fireEvent.change(screen.getByLabelText('Confirm PIN'), {
+    target: { value: pin },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+  expect(
+    await screen.findByRole('heading', { name: 'Save your recovery key' }),
+  ).toBeInTheDocument()
+  const recoveryKey = screen.getByLabelText<HTMLTextAreaElement>(
+    'Recovery key (save now)',
+  ).value
+  fireEvent.click(
+    screen.getByLabelText(/I have saved this recovery key in a safe place/i),
+  )
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Create encrypted tracker' }),
+  )
+  expect(
+    await screen.findByRole(
+      'heading',
+      { level: 1, name: 'Calendar' },
+      { timeout: 5000 },
+    ),
+  ).toBeInTheDocument()
+  return recoveryKey
+}
+
 describe('application shell', () => {
   beforeEach(() => {
+    vi.stubGlobal('crypto', webcrypto)
     window.history.replaceState({}, '', import.meta.env.BASE_URL)
     window.location.hash = ''
   })
 
-  it('shows the monthly calendar and navigates across months', async () => {
-    render(<App />)
+  afterEach(async () => {
+    cleanup()
+    for (const name of names) await Dexie.delete(name)
+    names.clear()
+  })
 
+  it('sets up an encrypted vault, locks, throttles a wrong PIN and unlocks', async () => {
+    renderApp()
+    const recoveryKey = await completeSetup()
+    expect(recoveryKey).toMatch(
+      /^[0-9A-HJKMNP-TV-Z]{4}(?:-[0-9A-HJKMNP-TV-Z]{4}){8}$/,
+    )
+    expect(screen.getByText(/^Encrypted on this device\./)).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Calendar' }),
+      Array.from({ length: window.localStorage.length }, (_, index) => {
+        const key = window.localStorage.key(index)
+        return key ? window.localStorage.getItem(key) : null
+      }).some(
+        (value) => value?.includes('123456') || value?.includes(recoveryKey),
+      ),
+    ).toBe(false)
+    expect(window.sessionStorage.length).toBe(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lock now' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Unlock Beagle' }),
     ).toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('PIN'), {
+      target: { value: '000000' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect PIN')
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Calendar' }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText('PIN'), {
+      target: { value: '123456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    expect(
+      await screen.findByRole(
+        'heading',
+        { level: 1, name: 'Calendar' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the monthly calendar and persists preferences from Settings', async () => {
+    renderApp()
+    await completeSetup()
+
     expect(screen.getAllByRole('columnheader')).toHaveLength(7)
     expect(await screen.findByText('Constipation')).toBeInTheDocument()
 
@@ -44,17 +165,15 @@ describe('application shell', () => {
     const currentMonth = monthHeading.textContent
     fireEvent.click(screen.getByRole('button', { name: 'Previous month' }))
     expect(monthHeading.textContent).not.toBe(currentMonth)
-
     fireEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(monthHeading.textContent).toBe(currentMonth)
-  })
 
-  it('persists theme and text-size preferences from Settings', async () => {
-    render(<App />)
     fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
-
     fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
     fireEvent.click(screen.getByRole('button', { name: 'Large' }))
+    fireEvent.change(screen.getByLabelText('Auto-lock after inactivity'), {
+      target: { value: '10' },
+    })
 
     await waitFor(() => {
       expect(document.documentElement).toHaveClass('dark')
@@ -65,5 +184,6 @@ describe('application shell', () => {
     })
     expect(window.localStorage.getItem('beagle-theme')).toBe('dark')
     expect(window.localStorage.getItem('beagle-text-size')).toBe('large')
+    expect(window.localStorage.getItem('beagle-auto-lock-minutes')).toBe('10')
   })
 })

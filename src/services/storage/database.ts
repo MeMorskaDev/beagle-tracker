@@ -1,8 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { CredentialMetadata } from '../security/credentials'
 import type { EncryptedPayload } from '../security/encryption'
 import { UnsupportedVaultVersionError, VaultStorageError } from './errors'
 
-export const DATABASE_VERSION = 1
+export const DATABASE_VERSION = 2
 export const VAULT_FORMAT_VERSION = 1
 
 export interface EncryptedObservationRecord extends EncryptedPayload {
@@ -21,12 +22,18 @@ export interface VaultMetadata {
 export class VaultDatabase extends Dexie {
   records!: EntityTable<EncryptedObservationRecord, 'id'>
   metadata!: EntityTable<VaultMetadata, 'id'>
+  credentials!: EntityTable<CredentialMetadata, 'id'>
 
   constructor(name = 'beagle-vault') {
     super(name, { autoOpen: false })
     // Append future migrations with version(...).upgrade(...). Never reset or
     // delete an existing database when open, decryption or migration fails.
-    this.version(DATABASE_VERSION).stores({ records: '&id', metadata: '&id' })
+    this.version(1).stores({ records: '&id', metadata: '&id' })
+    this.version(DATABASE_VERSION).stores({
+      records: '&id',
+      metadata: '&id',
+      credentials: '&id',
+    })
   }
 }
 

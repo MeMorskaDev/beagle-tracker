@@ -98,45 +98,56 @@ When a tag is selected, copy its current ID, code, name and colour into the obse
 
 Use Dexie.js and versioned schema migrations.
 
-Suggested physical schema:
+Physical schema (current v2):
 
 ```ts
 interface EncryptedObservationRecord {
-  id: string;          // opaque random ID
-  iv: ArrayBuffer;     // AES-GCM IV
+  id: string;          // opaque random UUID; no date/period domain key
+  formatVersion: 1;
+  iv: ArrayBuffer;     // 96-bit AES-GCM IV
   ciphertext: ArrayBuffer;
-  formatVersion: number;
 }
 
-interface SecurityMetadata {
-  id: "security";
-  formatVersion: number;
-  pinSalt: ArrayBuffer;
-  pinWrappedKey: ArrayBuffer;
-  pinWrapIv: ArrayBuffer;
-  recoverySalt: ArrayBuffer;
-  recoveryWrappedKey: ArrayBuffer;
-  recoveryWrapIv: ArrayBuffer;
-  kdfParameters: object;
+interface VaultMetadata {
+  id: "vault";
+  formatVersion: 1;
+  vaultId: string;
+  revision: number;
+  manifest: EncryptedPayload; // encrypted expected physical record IDs
+}
+
+interface CredentialMetadata {
+  id: "credentials";
+  formatVersion: 1;
+  vaultId: string;
+  kdf: {
+    algorithm: "PBKDF2";
+    hash: "SHA-256";
+    derivedKey: "AES-256-GCM";
+    iterations: 600000;
+  };
+  pin: { salt: ArrayBuffer; wrappedKey: EncryptedPayload };
+  recovery: { salt: ArrayBuffer; wrappedKey: EncryptedPayload };
   failedAttempts: number;
-  nextAllowedAttemptAt?: number;
+  nextAllowedAttemptAt?: number; // epoch ms while throttled
 }
 ```
 
-This is a starting point, not a requirement to use exactly these table names. The important rule is that observation content is encrypted as a whole before writing. Do not create plaintext indexes on date, status, tag, note or other health-related fields. For the expected small dataset, decrypting the observation collection after unlock and filtering in memory is acceptable.
+The important rule is that observation content is encrypted as a whole before writing. There are no plaintext indexes on date, status, tag, note or other health-related fields. For the expected small dataset, decrypting the observation collection after unlock and filtering in memory is acceptable.
 
-Security metadata should contain no plaintext PIN or recovery key. The PIN and recovery key wrapping design is described in `security-design.md`.
+Security metadata contains no plaintext PIN or recovery key; only random salts, KDF parameters, wrapped DEK ciphertexts, failure count and next-allowed timestamp are stored. Recovery format and KDF choices are documented in `security-design.md`.
 
-### Phase 3 storage foundation (not yet activated in the app)
+### Phase 3 storage implementation (active)
 
-`src/services/storage/database.ts` declares the initial Dexie v1 schema with two stores, each indexed only by its opaque/fixed primary key:
+`src/services/storage/database.ts` declares Dexie schema version 2 with three stores, each indexed only by its opaque/fixed primary key:
 
 - `records`: `{ id, formatVersion: 1, iv, ciphertext }`. A fresh random physical UUID is generated on each replacement. The observation's own ID and all other fields stay inside the encrypted payload; a date-derived domain ID is never reused as a physical database key.
 - `metadata`: one `{ id: "vault", formatVersion: 1, vaultId, revision, manifest }` row. `manifest` is an AES-GCM payload encrypting the expected physical record IDs. Its authenticated context includes the vault ID and revision. Every record's authenticated context includes its vault ID and physical record ID.
+- `credentials`: one `{ id: "credentials", ... }` row holding KDF parameters, independent PIN/recovery salts and wrapped DEK ciphertexts, and persisted PIN retry-throttle state.
 
-The revision is a whole-collection compare-and-swap token, checked and advanced in the same readwrite transaction as replacement. Domain uniqueness is validated after decryption and before writes, not through plaintext indexes. The manifest and records are read from one consistent readonly transaction. Failure to authenticate, validate or commit never triggers automatic reset or replacement.
+Schema v1 had only `records` and `metadata`; the v1→v2 migration adds the `credentials` store without changing existing ciphertext or metadata. Unknown/newer schemas fail closed without resetting data.
 
-The credential metadata example above remains a proposal for the next increment, not a persisted v1 credential format. No plaintext or wrapped production credentials are written by the current app; the observation provider remains demo-only until setup/unlock/recovery and lock integration pass. Future schema changes must use explicit transactional migrations rather than delete/recreate.
+The revision is a whole-collection compare-and-swap token, checked and advanced in the same readwrite transaction as replacement. Domain uniqueness is validated after decryption and before writes, not through plaintext indexes. The manifest and records are read from one consistent readonly transaction. Failure to authenticate, validate or commit never triggers automatic reset or replacement. Setup writes vault metadata, empty manifest and credential metadata atomically; the credential lifecycle and encrypted provider are active in the app after setup/unlock. Future schema changes must use explicit transactional migrations rather than delete/recreate.
 
 ## 7. Observation uniqueness and updates
 

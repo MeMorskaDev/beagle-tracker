@@ -56,15 +56,13 @@ Use a distinct random 96-bit IV/nonce for every AES-GCM encryption under a given
 - Data encryption: AES-256-GCM through Web Crypto API.
 - PIN/recovery key wrapping: AES-256-GCM.
 - Random generation: `crypto.getRandomValues`.
-- KDF: Prefer native Web Crypto PBKDF2-HMAC-SHA-256 for compatibility and offline operation. Argon2id may be considered only after an audited implementation and target-device performance/security review.
-- Use a unique random salt for each credential-derived key.
+- KDF: native Web Crypto PBKDF2-HMAC-SHA-256. Argon2id was not adopted; it would require an audited implementation and target-device review.
+- Use a unique random 128-bit salt for each credential-derived key (PIN and recovery key have separate salts).
 - Store KDF algorithm and parameters with the wrapping metadata so parameters can be upgraded.
-- Choose PBKDF2 iteration count using current OWASP guidance and benchmark it on the target Android device. The chosen value must make derivation meaningfully expensive while keeping unlock usable. Document the selected value and date of security review.
-- Do not invent a fixed KDF value without validation.
+- Selected production parameters (reviewed **2026-12-25**): **PBKDF2-HMAC-SHA-256, 600,000 iterations**, deriving a non-extractable AES-256-GCM wrapping key. The stored metadata records algorithm, hash, derived-key type and iterations; validation accepts only supported parameters and fails closed on unsupported formats.
+- Benchmark basis: four runs on the recorded minimum-performance phone (**moto g82 5G, Android 13, Chrome 159.0.8154.112**, normal settings, 70% battery) gave 113.1–114.4 ms median native `deriveKey` latency. The local Settings benchmark remains available for re-measurement; full physical-device flow verification remains a release check. See [Platform baseline and local KDF benchmark](platform-and-kdf-benchmark.md).
 
-The selected compatibility baseline is Android 13+ / Chrome for Android 159+. A physical hardware floor and production KDF work factor are still unmeasured/unapproved. Settings provides a local, opt-in synthetic-input benchmark at 600,000 PBKDF2-HMAC-SHA-256 iterations (one warm-up, three timed derivations), based on current OWASP guidance. This is a performance candidate only; it neither configures setup/unlock nor satisfies the security gate. Reports remain in memory and do not certify hardware. See [Platform baseline and local KDF benchmark](platform-and-kdf-benchmark.md) for the procedure, privacy boundary and remaining review requirements.
-
-A six-digit PIN has low entropy. The KDF increases the cost of offline guessing but does not make the PIN high entropy. Recovery key is the high-entropy alternative.
+A six-digit PIN has low entropy. The KDF increases the cost of offline guessing but does not make the PIN high entropy. The recovery key is the high-entropy alternative.
 
 ## 5. PIN requirements
 
@@ -79,22 +77,20 @@ A six-digit PIN has low entropy. The KDF increases the cost of offline guessing 
 
 ## 6. Recovery key
 
-- Generate at least 128 bits of cryptographically secure entropy.
-- Display as uppercase human-readable alphanumeric groups separated by hyphens.
-- Include a checksum to detect common transcription errors.
-- Provide copy and download options.
-- Display the key only when generated or regenerated; do not store plaintext.
-- Confirm that the user has saved it before completing first-run setup.
-- Recovery key must actually unwrap the DEK; it must not merely reset the PIN.
-- Recovery key is independent of the application PIN.
-- Regeneration requires current PIN or existing recovery-key authentication.
-- Regeneration invalidates the previous recovery key and creates a new wrapper for the same DEK.
-- Require confirmation that the new key has been saved.
-- If both PIN and recovery key are lost, the data is irrecoverable. Explain this during setup and in Settings.
+Implemented format:
+- **160 bits** of cryptographically secure randomness (20 bytes, above the 128-bit minimum) generated with `crypto.getRandomValues`.
+- Encoded with the uppercase **Crockford Base32** alphabet (`0-9A-HJKMNP-TV-Z`, excluding I/L/O/U) as 32 key characters plus a 4-character checksum.
+- Checksum: **CRC-16/CCITT-FALSE** (polynomial `0x1021`, initial `0xFFFF`) over the 20 random bytes, encoded into 4 Base32 characters.
+- Displayed in **9 groups of 4 characters separated by hyphens** (`XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-CCCC`).
+- Validation normalizes lowercase, spaces/omitted hyphens, and Crockford `O→0`/`I,L→1`; it rejects invalid characters, wrong length, non-zero padding bits and checksum mismatches with a generic error.
+- The recovery KEK is derived from the canonical 36-character key (no hyphens) with its own random salt using the reviewed PBKDF2 parameters. The key is never stored; only its salt and wrapped DEK are persisted.
+- Copy and download actions are provided; the key is displayed only when generated or regenerated. Setup cannot complete until the user confirms it was saved.
+- Recovery key must actually unwrap the DEK; it does not merely reset the PIN. Successful recovery requires choosing a new six-digit PIN, which rewraps the same DEK, preserves all observations and resets PIN failure state.
+- Regeneration requires current PIN authentication, shows the new key, and updates the recovery wrapper only after confirmation that the new key was saved; the previous key is then invalid. If both PIN and recovery key are lost, the data is irrecoverable, which is explained in setup and Settings.
 
 ## 7. PIN retry throttling
 
-Progressive delay:
+Implemented progressive delay:
 - Attempts 1–3: no delay.
 - Attempt 4: 5 seconds.
 - Attempt 5: 15 seconds.
@@ -102,21 +98,20 @@ Progressive delay:
 - Attempt 7: 1 minute.
 - Attempt 8+: 5 minutes.
 
-Persist failure count and next allowed attempt time across browser restarts. A successful authentication resets the counter.
+Failure count and `nextAllowedAttemptAt` are persisted in the encrypted vault's credential metadata in IndexedDB, so throttling survives reload and browser restarts. Attempts during a cooldown are rejected without incrementing the counter. A successful PIN authentication resets the counter; wrong recovery keys do not alter PIN retry state but are rejected without mutating data.
 
 Important limitation: local browser state can be modified by a determined attacker. This mechanism is a deterrent against casual repeated guessing, not a tamper-proof lockout. Avoid permanent lockout because it could permanently deny the owner access.
 
 ## 8. Auto-lock
 
-- Default timeout: 5 minutes.
-- Choices: 1, 5, 10, 15 or 30 minutes.
-- Reset on meaningful user interaction.
-- Provide `Lock now`.
-- Wait for in-flight writes before clearing decrypted state and locking.
-- Backgrounding does not immediately lock; timeout continues.
-- Mobile browsers may suspend JavaScript timers. On resume, compare current time with last meaningful interaction and lock if the timeout elapsed.
-- Clear decrypted observation data from application memory on lock as far as practical.
-- Do not rely solely on a timer callback.
+Implemented behaviour:
+- Default timeout: 5 minutes; persisted preference offers 1, 5, 10, 15 or 30 minutes.
+- Reset on meaningful user interaction (`pointerdown`, `keydown`, `touchstart`); activity timers use elapsed wall-clock checks on resume.
+- `Lock now` is available in the header and Settings.
+- Locking waits for queued/in-flight encrypted writes to settle; if a write failed, the lock is cancelled and the unsaved draft remains in memory with an explicit error.
+- Backgrounding does not immediately lock; timeout continues. On visibility resume, the app compares elapsed time with the last interaction and locks if the timeout has elapsed, even if mobile timers were suspended.
+- Locking closes the vault connection, releases the cross-tab lease, unmounts the observation provider and drops decrypted observation/key references as far as practical. JavaScript/CryptoKey memory cannot be guaranteed to be erased.
+- Cross-tab behaviour: **one active unlocked session at a time**, enforced with an exclusive Web Locks lease that is automatically released on lock, tab close or crash. Another tab attempting unlock is blocked with an explicit message until the active tab locks or closes.
 
 ## 9. Encryption at rest
 
@@ -169,15 +164,18 @@ Encrypt backup data separately as described in `backup-and-export.md`.
 
 ## 13. Phase 3 implementation status and activation boundary
 
-The first increment provides low-level AES-256-GCM primitives and an encrypted Dexie observation repository, not a complete authentication/session system. Normal application observation editing still uses the in-memory demo provider. There is no production unlock bypass or automatic conversion of demo records to device storage.
+**Phase 3 is complete.** The application now uses the encrypted observation provider after first-run setup or unlock. The earlier temporary demo-only lock screen placeholder was removed. There is no plaintext credential or observation storage and no automatic conversion/reset of existing data.
 
-Implemented storage safeguards:
+Implemented safeguards:
+- Dexie schema v2 adds a separate `credentials` table; the v1→v2 migration preserves existing vault ciphertext and metadata. Unknown schemas/formats fail closed without resetting data.
 - AES-256-GCM uses native Web Crypto with a 128-bit authentication tag and a fresh random 96-bit IV for each operation. Additional authenticated data binds the format version, operation purpose, vault ID and record ID or collection revision.
-- Observations, including their logical IDs, dates, timestamps, notes and historical snapshots, are encrypted together. Physical storage uses unrelated random UUIDs with no health-field indexes.
+- Observations, including logical IDs, dates, timestamps, notes and historical snapshots, are encrypted together. Physical storage uses unrelated random UUIDs with no health-field indexes.
 - An encrypted manifest authenticates the expected set of physical records. Missing/extra/invalid records and authentication failures are rejected before observations are returned. This does not provide rollback protection against replacement of the entire database with an older consistent copy.
-- Atomic whole-collection replacements use revision compare-and-swap to reject stale writers across tabs. Validation/encryption occurs before starting the write transaction; no Web Crypto promise is awaited within an active IndexedDB transaction. Storage failures leave prior committed records intact.
-- Setup-only DEKs are exportable solely to support wrapping. Ordinary unwrapping returns a non-exportable session key; an explicit short-lived rewrap operation is available for the future authenticated credential-change flow. No key material is persisted by these primitives. The future setup flow must commit wrapped credentials and vault initialization atomically before accepting records.
-- Temporary binary plaintext buffers are cleared on a best-effort basis. JavaScript strings/objects and CryptoKey references cannot be guaranteed to be erased from process memory; the future lock lifecycle must drop application-owned references and decrypted state.
-- Settings can inspect origin storage estimates and request persistent storage on a user gesture. This is a browser eviction preference, not a guarantee of durability or a working encrypted session.
+- Atomic whole-collection replacements use revision compare-and-swap to reject stale writers. Validation/encryption occurs before starting the write transaction; no Web Crypto promise is awaited within an active IndexedDB transaction. Storage failures leave prior committed records intact, and “Saved” is shown only after transaction completion.
+- Setup atomically commits the vault record, manifest and wrapped PIN/recovery credentials. The DEK is wrapped independently by PIN and recovery KEKs; session operation uses a non-exportable key, while credential changes use a short-lived rewrap operation.
+- PIN and recovery-key credentials use the reviewed PBKDF2 parameters and per-credential random salts. PIN change and recovery-key regeneration preserve observations and only replace the relevant wrapping record.
+- Recovery-key encoding/checksum, setup wizard with saved-key confirmation, unlock, recovery (with new PIN), credential changes, persisted throttling, inactivity/manual locks, one-active-session cross-tab coordination and encrypted provider activation are implemented with automated coverage.
+- Temporary binary plaintext buffers are cleared on a best-effort basis. JavaScript strings/objects and CryptoKey references cannot be guaranteed to be erased from process memory; locking drops application-owned references and unmounts decrypted state.
+- Setup requests persistent storage when supported; Settings shows origin storage estimates and allows a user-triggered persistent-storage request. This reduces eviction risk but is not a durability guarantee or backup.
 
-Not implemented/reviewed yet: PIN/recovery KDF policy and metadata, recovery-key encoding/checksum, setup/unlock/recovery UI, credential changes, persisted retry throttling, inactivity/manual/cross-tab locks, and activation of the encrypted observation provider. No production KDF iteration count or recovery format has been selected. The target Android benchmark and security review remain release gates. Synthetic tests are not a substitute for independent review or device testing.
+Still pending for later phases: full backup/restore and monthly exports (Phase 4), PWA/service-worker/offline policy (Phase 5), CSP and full physical-device end-to-end release testing (Phase 6). Synthetic tests and the recorded KDF benchmark do not replace physical-device release testing.

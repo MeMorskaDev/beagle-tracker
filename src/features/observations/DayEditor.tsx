@@ -117,23 +117,32 @@ function PeriodEditor({
 }
 
 export function SaveStatus() {
-  const { saveState, store } = useObservations()
+  const { saveState, saveError, store } = useObservations()
   if (saveState === 'error')
     return (
       <div role="alert" className="configuration-warning">
-        Changes could not be applied. Your latest edits remain in memory.{' '}
+        {saveError ??
+          'Changes could not be applied. Your latest edits remain in memory.'}{' '}
         <button type="button" className="today-button" onClick={store.retry}>
           Retry
         </button>
       </div>
     )
-  return (
-    <p role="status" className="save-status">
-      {saveState === 'saving'
-        ? 'Applying changes…'
+  const message =
+    saveState === 'saving'
+      ? store.mode === 'encrypted'
+        ? 'Encrypting and saving…'
+        : 'Applying changes…'
+      : saveState === 'saved'
+        ? 'Saved to encrypted device storage.'
         : saveState === 'session'
           ? 'Applied in memory only — not saved to device.'
-          : 'Demo ready — no device storage.'}
+          : store.mode === 'encrypted'
+            ? 'Ready — changes save to encrypted device storage.'
+            : 'Demo ready — no device storage.'
+  return (
+    <p role="status" className="save-status">
+      {message}
     </p>
   )
 }
@@ -227,8 +236,9 @@ export default function DayEditor({
         </button>
       </header>
       <p id="editor-warning" className="settings-help">
-        Synthetic demo data only. Changes disappear on reload. Encryption and
-        device storage arrive in Phase 3.
+        {store.mode === 'encrypted'
+          ? 'Changes are encrypted before being saved to this device.'
+          : 'Synthetic demo data only. Changes disappear on reload.'}
       </p>
       <SaveStatus />
       {confirmDelete ? (

@@ -40,7 +40,7 @@ export default function StorageHealthPanel() {
       const result = await requestPersistentStorage()
       setMessage(
         result === 'granted'
-          ? 'Persistent storage permission granted. This does not save demo entries.'
+          ? 'Persistent storage permission granted. This reduces automatic eviction risk but does not prevent manual clearing or replace backups.'
           : result === 'not-granted'
             ? 'The browser did not grant persistent storage. Data may be evicted under storage pressure.'
             : 'This browser does not support persistent storage requests.',
@@ -60,8 +60,9 @@ export default function StorageHealthPanel() {
     <fieldset className="settings-group storage-health">
       <legend>Storage health</legend>
       <p className="settings-help">
-        Encrypted tracker setup is not enabled yet. Demo observations remain in
-        memory and disappear on reload.
+        Encrypted observations are stored locally in this browser. Persistent
+        storage reduces automatic eviction risk; it does not prevent manual
+        clearing or replace backups.
       </p>
       {state.status === 'loading' && (
         <p role="status">Checking browser storage policy…</p>

@@ -315,7 +315,7 @@ Request persistent storage during initial setup where supported. Warn if not gra
 
 - Primary supported browser: Android Chrome.
 - Development/admin and backup use: desktop Chrome.
-- User-selected compatibility baseline: Android 13+ with Chrome for Android 159+, supporting required APIs. Actual physical-device certification is still required; do not infer equivalent performance from OS/browser version alone.
+- User-selected compatibility baseline: Android 13+ with Chrome for Android 159+, supporting required APIs. The recorded minimum-performance benchmark device is a moto g82 5G (Android 13, Chrome 159.0.8154.112); measurements and KDF review are recorded in `platform-and-kdf-benchmark.md`. Do not infer equivalent performance from OS/browser version alone.
 - Feature-detect browser APIs and provide graceful fallback where feasible.
 - Firefox and Samsung Internet are unsupported in Phase 1; show a friendly compatibility message rather than allowing a broken experience.
 - No horizontal scrolling at supported screen sizes.

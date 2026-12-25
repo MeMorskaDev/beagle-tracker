@@ -17,7 +17,7 @@ const arrayBufferByteLength = Object.getOwnPropertyDescriptor(
   'byteLength',
 )!.get!
 
-function bufferLength(value: unknown): number | null {
+export function bufferByteLength(value: unknown): number | null {
   try {
     // The intrinsic getter accepts genuine ArrayBuffers from other realms too;
     // instanceof does not (e.g. Web Crypto/structured-clone in test runtimes).
@@ -62,8 +62,8 @@ function requireAes256Key(key: CryptoKey, usage: KeyUsage) {
 function validPayload(payload: EncryptedPayload) {
   if (!payload || payload.formatVersion !== ENCRYPTION_FORMAT_VERSION)
     throw new UnsupportedVaultVersionError()
-  const length = bufferLength(payload.ciphertext)
-  if (bufferLength(payload.iv) !== 12 || length === null || length < 16) {
+  const length = bufferByteLength(payload.ciphertext)
+  if (bufferByteLength(payload.iv) !== 12 || length === null || length < 16) {
     throw new VaultIntegrityError()
   }
 }

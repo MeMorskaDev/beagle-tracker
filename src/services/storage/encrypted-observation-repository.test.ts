@@ -319,7 +319,11 @@ describe('encrypted observation repository', () => {
     const name = `synthetic-future-${crypto.randomUUID()}`
     names.add(name)
     const future = new Dexie(name)
-    future.version(2).stores({ records: '&id', metadata: '&id' })
+    future.version(3).stores({
+      records: '&id',
+      metadata: '&id',
+      credentials: '&id',
+    })
     await future.open()
     await future
       .table('metadata')
@@ -331,13 +335,47 @@ describe('encrypted observation repository', () => {
     const verify = new Dexie(name)
     await verify.open()
     try {
-      expect(verify.verno).toBe(2)
+      expect(verify.verno).toBe(3)
       expect(await verify.table('metadata').get('future-marker')).toMatchObject(
         { value: 'Synthetic future format' },
       )
     } finally {
       verify.close()
     }
+  })
+
+  it('migrates a v1 vault schema to add the credentials table without losing data', async () => {
+    const name = `synthetic-v1-${crypto.randomUUID()}`
+    names.add(name)
+    const v1 = new Dexie(name)
+    v1.version(1).stores({ records: '&id', metadata: '&id' })
+    await v1.open()
+    const marker = new Uint8Array([1, 2, 3, 4]).buffer
+    await v1.table('metadata').put({
+      id: 'vault-marker',
+      formatVersion: 1,
+      vaultId: 'synthetic',
+      revision: 0,
+      manifest: { formatVersion: 1, iv: marker, ciphertext: marker },
+    })
+    await v1.table('records').put({
+      id: 'record-marker',
+      formatVersion: 1,
+      iv: marker,
+      ciphertext: marker,
+    })
+    v1.close()
+
+    const migrated = await openVaultDatabase(name)
+    connections.push(migrated)
+    expect(migrated.verno).toBe(2)
+    expect(await migrated.table('metadata').get('vault-marker')).toMatchObject({
+      vaultId: 'synthetic',
+    })
+    expect(await migrated.records.get('record-marker')).toMatchObject({
+      formatVersion: 1,
+    })
+    expect(await migrated.credentials.count()).toBe(0)
   })
 
   it('preserves the prior schema and ciphertext if a future transactional migration aborts', async () => {
@@ -348,10 +386,19 @@ describe('encrypted observation repository', () => {
     const before = await raw(db)
     db.close()
     const upgrade = new Dexie(db.name)
-    upgrade.version(1).stores({ records: '&id', metadata: '&id' })
+    upgrade.version(2).stores({
+      records: '&id',
+      metadata: '&id',
+      credentials: '&id',
+    })
     upgrade
-      .version(2)
-      .stores({ records: '&id', metadata: '&id', future: '&id' })
+      .version(3)
+      .stores({
+        records: '&id',
+        metadata: '&id',
+        credentials: '&id',
+        future: '&id',
+      })
       .upgrade(async (transaction) => {
         await transaction.table('records').clear()
         throw new Error('Synthetic migration failure')
@@ -359,7 +406,7 @@ describe('encrypted observation repository', () => {
     await expect(upgrade.open()).rejects.toThrow('Synthetic migration failure')
     upgrade.close()
     const reopened = await database(db.name)
-    expect(reopened.verno).toBe(1)
+    expect(reopened.verno).toBe(2)
     expect(await raw(reopened)).toEqual(before)
     expect(
       (await EncryptedObservationRepository.open(reopened, key)).observations,

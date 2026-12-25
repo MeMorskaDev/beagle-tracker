@@ -89,9 +89,9 @@ export default function KdfBenchmarkPanel() {
         the foreground; this may take several seconds.
       </p>
       <p className="settings-help">
-        This is a performance sample, not an approved production KDF policy or
-        proof that a six-digit PIN is a strong secret. It does not enable
-        encrypted storage.
+        This is a local latency sample only. Running it does not change your
+        credentials or approve different KDF parameters for another device. A
+        six-digit PIN is not a strong secret by itself.
       </p>
       <div className="setting-options">
         <button

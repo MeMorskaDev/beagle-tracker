@@ -5,14 +5,15 @@ export interface ObservationRepository {
   replaceAll(observations: readonly Observation[]): Promise<void>
 }
 
-export type SaveState = 'idle' | 'saving' | 'session' | 'error'
+export type SaveState = 'idle' | 'saving' | 'session' | 'saved' | 'error'
 
 export interface ObservationState {
   observations: readonly Observation[]
   saveState: SaveState
+  saveError?: string
 }
 
-/** Phase 2 deliberately has no browser-storage adapter. Use synthetic data only. */
+/** In-memory adapter for isolated component tests; app sessions use encryption. */
 export function createMemoryRepository(): ObservationRepository {
   return new MemoryObservationRepository()
 }
@@ -26,12 +27,18 @@ class MemoryObservationRepository implements ObservationRepository {
 }
 
 export class ObservationStore {
-  private state: ObservationState = { observations: [], saveState: 'idle' }
+  private state: ObservationState
   private listeners = new Set<() => void>()
   private queue: Promise<void> = Promise.resolve()
   private revision = 0
 
-  constructor(private repository: ObservationRepository) {}
+  constructor(
+    private repository: ObservationRepository,
+    initialObservations: readonly Observation[] = [],
+    readonly mode: 'demo' | 'encrypted' = 'demo',
+  ) {
+    this.state = { observations: initialObservations, saveState: 'idle' }
+  }
 
   getSnapshot = () => this.state
   subscribe = (listener: () => void) => {
@@ -46,6 +53,27 @@ export class ObservationStore {
     this.listeners.forEach((listener) => listener())
   }
 
+  private savedState(): SaveState {
+    return this.mode === 'encrypted' ? 'saved' : 'session'
+  }
+
+  private errorMessage(error: unknown): string {
+    const message =
+      error instanceof Error && error.message.trim() ? error.message : ''
+    const recognized = new Set([
+      'VaultConflictError',
+      'VaultStorageError',
+      'VaultIntegrityError',
+      'UnsupportedVaultVersionError',
+    ])
+    if (error instanceof Error && recognized.has(error.name) && message) {
+      return message
+    }
+    return this.mode === 'encrypted'
+      ? 'Changes could not be saved to encrypted device storage. Your latest edits remain in memory.'
+      : 'Changes could not be applied. Your latest edits remain in memory.'
+  }
+
   private commit(observations: readonly Observation[]) {
     const revision = ++this.revision
     this.publish({ observations, saveState: 'saving' })
@@ -56,14 +84,27 @@ export class ObservationStore {
       try {
         await this.repository.replaceAll(structuredClone(observations))
         if (revision === this.revision) {
-          this.publish({ observations, saveState: 'session' })
+          this.publish({ observations, saveState: this.savedState() })
         }
-      } catch {
+      } catch (error) {
         if (revision === this.revision) {
-          this.publish({ observations, saveState: 'error' })
+          this.publish({
+            observations,
+            saveState: 'error',
+            saveError: this.errorMessage(error),
+          })
         }
       }
     })
+  }
+
+  /** Locking waits for all queued and in-flight replacements to settle. */
+  async waitForPendingWrites(): Promise<void> {
+    while (true) {
+      const queue = this.queue
+      await queue
+      if (queue === this.queue && this.state.saveState !== 'saving') return
+    }
   }
 
   edit(

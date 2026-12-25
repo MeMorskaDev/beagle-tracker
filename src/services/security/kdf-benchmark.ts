@@ -1,8 +1,9 @@
 import { PLATFORM_TARGET } from '../../config/platform-target'
+import { PBKDF2_ITERATIONS } from './credentials'
 
-// Benchmark workload only, NOT an approved production credential policy.
+// Local measurement workload; production credentials share these reviewed PBKDF2 parameters.
 // OWASP Password Storage Cheat Sheet, PBKDF2 section, consulted 2026-12-23.
-export const KDF_BENCHMARK_ITERATIONS = 600_000
+export const KDF_BENCHMARK_ITERATIONS = PBKDF2_ITERATIONS
 export const KDF_BENCHMARK_RUNS = 3
 export const KDF_BENCHMARK_SOURCE =
   'https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2'

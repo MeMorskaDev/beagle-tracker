@@ -1,4 +1,5 @@
 import { useTheme, type TextSize, type Theme } from '../app/ThemeProvider'
+import SecuritySettingsPanel from '../features/security/SecuritySettingsPanel'
 import StorageHealthPanel from '../features/settings/StorageHealthPanel'
 import KdfBenchmarkPanel from '../features/settings/KdfBenchmarkPanel'
 
@@ -56,12 +57,14 @@ export default function SettingsPage() {
         </div>
       </fieldset>
 
+      <SecuritySettingsPanel />
       <StorageHealthPanel />
       <KdfBenchmarkPanel />
 
       <p className="settings-future">
-        PIN/recovery setup, encrypted tracker activation and backup controls are
-        not enabled yet.
+        Observations are encrypted on this device. Manual backups are not
+        implemented yet; clearing browser data or losing the device will lose
+        observations.
       </p>
     </section>
   )

@@ -31,7 +31,7 @@ describe('storage health settings', () => {
     )
     expect(await screen.findByText('Persistent')).toBeInTheDocument()
     expect(screen.getByText(/permission granted/)).toHaveTextContent(
-      'does not save demo entries',
+      'does not prevent manual clearing',
     )
     expect(
       screen.getByRole('button', { name: 'Request persistent storage' }),

@@ -102,7 +102,7 @@ function ConfigurationBlock({ message }: { message: string }) {
 }
 
 export default function CalendarPage() {
-  const { observations } = useObservations()
+  const { observations, store } = useObservations()
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [displayedMonth, setDisplayedMonth] =
     useState<YearMonth>(getCurrentMonth)
@@ -168,10 +168,17 @@ export default function CalendarPage() {
         </p>
       )}
 
-      <p className="configuration-warning">
-        Phase 2 demo — synthetic data only. Observations stay in memory and
-        disappear on reload; encrypted device storage is not implemented yet.
-      </p>
+      {store.mode === 'demo' ? (
+        <p className="configuration-warning">
+          Demo mode — synthetic data only. Changes stay in memory and disappear
+          on reload; encrypted device storage is not active.
+        </p>
+      ) : (
+        <p className="encrypted-note">
+          Encrypted on this device. Manual backups are not available yet —
+          clearing browser data or losing this device will lose observations.
+        </p>
+      )}
       <SaveStatus />
 
       <div className="calendar-panel">
@@ -297,10 +304,7 @@ export default function CalendarPage() {
       {!observations.length && (
         <section className="welcome-hint" aria-label="Getting started">
           <h2>Your calendar is ready</h2>
-          <p>
-            Tap today or a past date to try Morning and Evening entries using
-            synthetic data.
-          </p>
+          <p>Tap today or a past date to add Morning and Evening entries.</p>
         </section>
       )}
       {selectedDate && tagConfigState.status === 'ready' && (
