@@ -95,8 +95,7 @@ export default function StorageHealthPanel() {
     state.status === 'ready' ? assessHealth(state.health) : null
 
   return (
-    <fieldset className="settings-group storage-health">
-      <legend>Storage health</legend>
+    <div className="storage-health">
       <p className="settings-help">
         Encrypted observations are stored locally in this browser. Persistent
         storage reduces automatic eviction risk; it does not prevent manual
@@ -177,6 +176,6 @@ export default function StorageHealthPanel() {
         automatic eviction risk; it does not prevent manual clearing, save
         observations or replace backups.
       </p>
-    </fieldset>
+    </div>
   )
 }

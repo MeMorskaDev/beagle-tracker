@@ -203,7 +203,7 @@ Production builds inject a strict meta Content Security Policy from `config/cont
 
 ## 11. Browser support and feature detection
 
-Primary support is Android Chrome; desktop Chrome is supported for development/admin and exports. The user-selected compatibility baseline is Android 13+ with Chrome for Android 159+. This is a target, not a claim of completed physical-device certification. Keep Chrome updated; 159 is the pinned minimum, not an alias for the latest release. `config/platform-target.ts` holds the shared target labels. Capability checks, not user-agent parsing, govern availability of the local benchmark.
+Primary support is Android Chrome; desktop Chrome is supported for development/admin and exports. The user-selected compatibility baseline is Android 13+ with Chrome for Android 159+. This is a target, not a claim of completed physical-device certification. Keep Chrome updated; 159 is the pinned minimum, not an alias for the latest release. `config/platform-target.ts` holds the shared target labels. Capability checks, not user-agent parsing, govern runtime availability of browser APIs. The development-only KDF benchmark used for the 2026-12-25 review was removed from Settings after approval; the historical record remains in `platform-and-kdf-benchmark.md`.
 
 Feature-detect:
 - Web Crypto API.

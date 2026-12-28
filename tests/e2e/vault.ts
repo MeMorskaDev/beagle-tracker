@@ -42,6 +42,25 @@ export async function unlockWithPin(page: Page, pin = TEST_PIN) {
   )
 }
 
+export async function openSettingsSection(
+  page: Page,
+  id:
+    | 'appearance'
+    | 'backup'
+    | 'monthly-exports'
+    | 'security'
+    | 'storage'
+    | 'offline',
+) {
+  const details = page.locator(`#${id}`)
+  if (
+    !(await details.evaluate((element) => (element as HTMLDetailsElement).open))
+  ) {
+    await details.locator(':scope > summary').click()
+  }
+  await expect(details).toHaveAttribute('open', '')
+}
+
 export async function lockNow(page: Page) {
   await page
     .getByRole('navigation', { name: 'Main navigation' })

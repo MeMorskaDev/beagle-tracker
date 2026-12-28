@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { TEST_PIN } from './vault'
+import { openSettingsSection, TEST_PIN } from './vault'
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
@@ -29,6 +29,8 @@ async function dismissInstallGuide(page: Page) {
 test('passes automated WCAG 2.2 A/AA checks across setup, calendar, editor, settings and dark mode', async ({
   page,
 }) => {
+  // Avoid mid-transition colour blending while scanning theme changes.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.clock.install({ time: new Date(2026, 11, 15, 12) })
   await page.goto('/')
 
@@ -51,27 +53,68 @@ test('passes automated WCAG 2.2 A/AA checks across setup, calendar, editor, sett
 
   await page.getByText('ⓘ Tags').click()
   await page.getByText('Monthly summary', { exact: true }).click()
-  await page.locator('#monthly-export summary').click()
+  await expect(page.locator('#monthly-export')).toHaveCount(0)
   await expectNoAccessibilityViolations(page, 'calendar with expanded panels')
 
   const day = page.locator('time[datetime="2026-12-15"]').locator('..')
   await day.click()
   const editor = page.getByRole('dialog')
   const morning = editor.getByRole('group', { name: 'Morning', exact: true })
+  const evening = editor.getByRole('group', { name: 'Evening', exact: true })
   await morning.getByRole('button', { name: 'Good', exact: true }).click()
   await morning.locator('summary').click()
   await morning
     .getByLabel('Morning note', { exact: true })
     .fill('Synthetic note')
+  await evening.getByRole('button', { name: 'Good', exact: true }).click()
   await expect(editor.getByRole('status')).toContainText(
     'Saved to encrypted device storage.',
   )
   await expectNoAccessibilityViolations(page, 'day editor light')
   await page.keyboard.press('Escape')
 
+  const symptomDay = page.locator('time[datetime="2026-12-14"]').locator('..')
+  await symptomDay.click()
+  const symptomEditor = page.getByRole('dialog')
+  const symptomMorning = symptomEditor.getByRole('group', {
+    name: 'Morning',
+    exact: true,
+  })
+  await symptomMorning.getByRole('button', { name: 'C: Constipation' }).click()
+  await symptomMorning.getByRole('button', { name: 'D: Dyspepsia' }).click()
+  await expect(symptomEditor.getByRole('status')).toContainText(
+    'Saved to encrypted device storage.',
+  )
+  await page.keyboard.press('Escape')
+  await expect(
+    page
+      .locator('.calendar-day')
+      .filter({ has: page.locator('time[datetime="2026-12-15"]') }),
+  ).toHaveClass(/calendar-day-all-good/)
+  await expectNoAccessibilityViolations(
+    page,
+    'calendar with Good and symptom indicators light',
+  )
+
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expectNoAccessibilityViolations(page, 'settings light')
+  for (const id of [
+    'backup',
+    'monthly-exports',
+    'security',
+    'storage',
+    'offline',
+  ] as const) {
+    await openSettingsSection(page, id)
+  }
+  await expect(
+    page.getByRole('heading', { name: 'December 2026' }),
+  ).toBeVisible()
+  await expectNoAccessibilityViolations(
+    page,
+    'settings all sections open light',
+  )
 
   await page.getByRole('button', { name: 'Dark' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
@@ -127,18 +170,22 @@ test('supports keyboard navigation, large text reflow and adequate touch targets
   const sizes = await page.evaluate(() => {
     const navLinks = Array.from(document.querySelectorAll('nav a, nav button'))
     const options = Array.from(
-      document.querySelectorAll('.setting-option, .today-button'),
+      document.querySelectorAll(
+        '.settings-section-summary, .setting-option, .today-button',
+      ),
     )
-    return [...navLinks, ...options].map((element) => {
-      const rect = element.getBoundingClientRect()
-      return {
-        label:
-          element.getAttribute('aria-label') ??
-          element.textContent?.trim().slice(0, 30),
-        width: rect.width,
-        height: rect.height,
-      }
-    })
+    return [...navLinks, ...options]
+      .filter((element) => element.getClientRects().length > 0)
+      .map((element) => {
+        const rect = element.getBoundingClientRect()
+        return {
+          label:
+            element.getAttribute('aria-label') ??
+            element.textContent?.trim().slice(0, 30),
+          width: rect.width,
+          height: rect.height,
+        }
+      })
   })
   for (const size of sizes) {
     expect(
@@ -154,8 +201,7 @@ test('supports keyboard navigation, large text reflow and adequate touch targets
     )
     .toBe(true)
   const day = page.locator('time[datetime="2026-12-15"]').locator('..')
-  await expect(day).toHaveAttribute(
-    'aria-label',
+  await expect(day).toHaveAccessibleName(
     /Edit Tuesday, December 15, 2026\. Morning: No status\. Evening: No status/,
   )
 })

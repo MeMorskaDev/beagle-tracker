@@ -1,7 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { completeSetup, lockNow, setupFreshApp, unlockWithPin } from './vault'
+import {
+  completeSetup,
+  lockNow,
+  openSettingsSection,
+  setupFreshApp,
+  unlockWithPin,
+} from './vault'
 
 const PREVIEW_URL = 'http://127.0.0.1:4173/beagle-tracker/'
 const OFFLINE_PIN = '739251'
@@ -148,8 +154,21 @@ test.describe('PWA, offline and update lifecycle', () => {
       page.getByRole('heading', { name: /December 2026/ }),
     ).toBeVisible()
 
-    // Monthly exports work offline without any network access.
-    await page.getByText('Export this month', { exact: true }).click()
+    // Monthly exports moved to Settings and work offline without network access.
+    await page.getByRole('link', { name: 'Settings' }).click()
+    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await openSettingsSection(page, 'monthly-exports')
+    await expect(
+      page.getByRole('heading', { name: 'December 2026' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Previous export month' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'November 2026' }),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'This month' }).click()
+    await expect(
+      page.getByRole('heading', { name: 'December 2026' }),
+    ).toBeVisible()
     await page
       .getByLabel(
         /I understand the CSV export contains sensitive health information/,
@@ -167,8 +186,7 @@ test.describe('PWA, offline and update lifecycle', () => {
     expect(pngDownload.suggestedFilename()).toMatch(/\.png$/)
 
     // Full encrypted backup export also works offline; only public assets are cached.
-    await page.getByRole('link', { name: 'Settings' }).click()
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    await openSettingsSection(page, 'backup')
     await page
       .getByLabel('New backup password', { exact: true })
       .fill(BACKUP_PASSWORD)
@@ -183,6 +201,7 @@ test.describe('PWA, offline and update lifecycle', () => {
       /^beagle-backup-.*\.encrypted\.json$/,
     )
     await expect(page.getByText('Encrypted backup downloaded.')).toBeVisible()
+    await openSettingsSection(page, 'offline')
     await expect(
       page.locator('.pwa-settings').getByText('Offline', { exact: true }),
     ).toBeVisible()
@@ -228,6 +247,7 @@ test.describe('PWA, offline and update lifecycle', () => {
       await dismissFirstVisitGuide(page)
 
       await page.getByRole('link', { name: 'Settings' }).click()
+      await openSettingsSection(page, 'offline')
       await expect(
         page.getByRole('button', { name: 'Check for updates' }),
       ).toBeEnabled()
@@ -325,6 +345,7 @@ test.describe('PWA, offline and update lifecycle', () => {
     ).toBe('true')
 
     await page.getByRole('link', { name: 'Settings' }).click()
+    await openSettingsSection(page, 'offline')
     await page.getByRole('button', { name: 'Installation guide' }).click()
     await expect(
       page.getByRole('heading', { name: 'Install Beagle on your phone' }),

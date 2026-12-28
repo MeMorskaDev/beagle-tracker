@@ -1,6 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { completeSetup, setupFreshApp, TEST_PIN } from './vault'
+import {
+  completeSetup,
+  openSettingsSection,
+  setupFreshApp,
+  TEST_PIN,
+} from './vault'
 
 const BACKUP_PASSWORD = 'synthetic-backup-password'
 
@@ -37,6 +42,7 @@ test('exports encrypted backup and monthly CSV/PNG, updates reminder only after 
 
   await page.getByRole('link', { name: 'Settings' }).click()
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await openSettingsSection(page, 'backup')
   await page
     .getByLabel('New backup password', { exact: true })
     .fill(BACKUP_PASSWORD)
@@ -71,15 +77,18 @@ test('exports encrypted backup and monthly CSV/PNG, updates reminder only after 
   })
   expect(typeof exportedMetadata?.lastBackupAt).toBe('string')
 
-  // Monthly CSV and PNG exports for the selected month.
+  // Monthly CSV and PNG exports for the selected month are in Settings.
   await page.getByRole('link', { name: 'Calendar', exact: true }).click()
   await expect(
     page.getByRole('heading', { name: 'Calendar', exact: true }),
   ).toBeVisible()
+  await expect(page.locator('#monthly-export')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await openSettingsSection(page, 'monthly-exports')
   await expect(
-    page.getByRole('button', { name: 'Export CSV' }),
-  ).not.toBeVisible()
-  await page.locator('#monthly-export summary').click()
+    page.getByRole('heading', { name: 'December 2026' }),
+  ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible()
   await page
     .getByLabel(
@@ -123,6 +132,7 @@ test('exports encrypted backup and monthly CSV/PNG, updates reminder only after 
     await expect(
       cleanPage.getByRole('heading', { name: 'Settings' }),
     ).toBeVisible()
+    await openSettingsSection(cleanPage, 'backup')
 
     const fileInput = cleanPage.getByLabel('Choose backup file to restore')
     await fileInput.setInputFiles(backupPath)

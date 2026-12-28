@@ -1,15 +1,33 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { APP_VERSION } from '../config/app-meta'
 import { useTheme, type TextSize, type Theme } from '../app/ThemeProvider'
 import BackupSettingsPanel from '../features/backup/BackupSettingsPanel'
+import MonthlyExportSettingsPanel from '../features/backup/MonthlyExportSettingsPanel'
 import SecuritySettingsPanel from '../features/security/SecuritySettingsPanel'
 import StorageHealthPanel from '../features/settings/StorageHealthPanel'
-import KdfBenchmarkPanel from '../features/settings/KdfBenchmarkPanel'
 import PwaSettingsPanel from '../features/pwa/PwaSettingsPanel'
+import SettingsSection from '../features/settings/SettingsSection'
 
 const themes: Theme[] = ['light', 'dark', 'system']
 const textSizes: TextSize[] = ['small', 'medium', 'large']
+
+type SectionId =
+  | 'appearance'
+  | 'backup'
+  | 'monthly-exports'
+  | 'security'
+  | 'storage'
+  | 'offline'
+
+const initialOpenSections: Record<SectionId, boolean> = {
+  appearance: true,
+  backup: false,
+  'monthly-exports': false,
+  security: false,
+  storage: false,
+  offline: false,
+}
 
 function formatOption(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1)
@@ -18,16 +36,27 @@ function formatOption(value: string): string {
 export default function SettingsPage() {
   const { theme, setTheme, textSize, setTextSize } = useTheme()
   const location = useLocation()
+  const focusBackup = Boolean(
+    (location.state as { focusBackup?: boolean } | null)?.focusBackup,
+  )
+  const [openSections, setOpenSections] = useState<Record<SectionId, boolean>>(
+    () => ({ ...initialOpenSections, backup: focusBackup }),
+  )
+
+  function setSectionOpen(id: SectionId, open: boolean) {
+    setOpenSections((current) =>
+      current[id] === open ? current : { ...current, [id]: open },
+    )
+  }
 
   useEffect(() => {
-    const state = location.state as { focusBackup?: boolean } | null
-    if (!state?.focusBackup) return
+    if (!focusBackup || !openSections.backup) return
     const target = document.getElementById('backup')
     if (target && typeof target.scrollIntoView === 'function') {
       target.scrollIntoView({ block: 'start' })
     }
     target?.focus()
-  }, [location.state])
+  }, [focusBackup, openSections.backup])
 
   return (
     <section className="settings-page" aria-labelledby="settings-title">
@@ -37,8 +66,13 @@ export default function SettingsPage() {
         <p className="intro-copy">Make Beagle comfortable to use.</p>
       </header>
 
-      <fieldset className="settings-group">
-        <legend>Appearance</legend>
+      <SettingsSection
+        id="appearance"
+        title="Appearance"
+        hint="Theme and text size"
+        open={openSections.appearance}
+        onOpenChange={(open) => setSectionOpen('appearance', open)}
+      >
         <p className="settings-label">Theme</p>
         <div className="setting-options" role="group" aria-label="Theme">
           {themes.map((option) => (
@@ -71,13 +105,57 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
-      </fieldset>
+      </SettingsSection>
 
-      <BackupSettingsPanel />
-      <SecuritySettingsPanel />
-      <StorageHealthPanel />
-      <PwaSettingsPanel />
-      <KdfBenchmarkPanel />
+      <SettingsSection
+        id="backup"
+        title="Backup and restore"
+        hint="Full backup, restore and reminders"
+        open={openSections.backup}
+        onOpenChange={(open) => setSectionOpen('backup', open)}
+      >
+        <BackupSettingsPanel />
+      </SettingsSection>
+
+      <SettingsSection
+        id="monthly-exports"
+        title="Monthly exports"
+        hint="Selected month JSON, CSV and PNG"
+        open={openSections['monthly-exports']}
+        onOpenChange={(open) => setSectionOpen('monthly-exports', open)}
+      >
+        <MonthlyExportSettingsPanel />
+      </SettingsSection>
+
+      <SettingsSection
+        id="security"
+        title="Security and recovery"
+        hint="PIN, auto-lock and recovery key"
+        open={openSections.security}
+        onOpenChange={(open) => setSectionOpen('security', open)}
+      >
+        <SecuritySettingsPanel />
+      </SettingsSection>
+
+      <SettingsSection
+        id="storage"
+        title="Storage health"
+        hint="Persistence, usage and backup dates"
+        open={openSections.storage}
+        onOpenChange={(open) => setSectionOpen('storage', open)}
+      >
+        <StorageHealthPanel />
+      </SettingsSection>
+
+      <SettingsSection
+        id="offline"
+        title="Offline, installation and updates"
+        hint="Install app, offline cache and updates"
+        open={openSections.offline}
+        onOpenChange={(open) => setSectionOpen('offline', open)}
+      >
+        <PwaSettingsPanel />
+      </SettingsSection>
 
       <p className="settings-future">Beagle version {APP_VERSION}</p>
     </section>

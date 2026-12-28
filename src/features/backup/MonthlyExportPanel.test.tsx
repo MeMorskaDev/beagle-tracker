@@ -89,13 +89,10 @@ beforeEach(() => {
 
 describe('monthly export panel', () => {
   it('exports only the selected month as CSV after warning acknowledgement', async () => {
-    const { container } = renderPanel()
-    expect(container.querySelector('details')).not.toHaveAttribute('open')
-    fireEvent.click(screen.getByText('Export this month'))
-    expect(container.querySelector('details')).toHaveAttribute('open')
+    renderPanel()
     const button = screen.getByRole('button', { name: 'Export CSV' })
     expect(button).toBeDisabled()
-    expect(screen.getByText(/Currently selected month:/)).toHaveTextContent(
+    expect(screen.getByText(/Monthly exports contain only/)).toHaveTextContent(
       'December 2026',
     )
     fireEvent.click(
@@ -121,7 +118,6 @@ describe('monthly export panel', () => {
 
   it('exports encrypted monthly JSON with a separate password and distinguishes it from full backup', async () => {
     renderPanel()
-    fireEvent.click(screen.getByText('Export this month'))
     fireEvent.change(screen.getByLabelText('New monthly export password'), {
       target: { value: 'synthetic-monthly-password' },
     })
@@ -161,7 +157,6 @@ describe('monthly export panel', () => {
 
   it('exports plaintext monthly JSON and PNG snapshot', async () => {
     renderPanel()
-    fireEvent.click(screen.getByText('Export this month'))
     const plainButton = screen.getByRole('button', {
       name: 'Export plaintext monthly JSON',
     })

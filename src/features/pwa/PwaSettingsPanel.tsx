@@ -46,8 +46,7 @@ export default function PwaSettingsPanel() {
   }
 
   return (
-    <fieldset className="settings-group pwa-settings">
-      <legend>Offline, installation and updates</legend>
+    <div className="pwa-settings">
       <p className="settings-help">
         Beagle caches only the application shell, public tag configuration,
         manifest and icons for offline use. Observations, backups, PINs,
@@ -174,6 +173,6 @@ export default function PwaSettingsPanel() {
         )}
         {showGuide && <InstallGuide onDismiss={() => setShowGuide(false)} />}
       </div>
-    </fieldset>
+    </div>
   )
 }

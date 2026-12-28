@@ -73,7 +73,7 @@ Atomicity and safety:
 
 ## 5. Monthly exports
 
-The user can export the currently selected month in:
+Monthly exports are available under **Settings → Monthly exports**, with a month selector (Previous/Next/This month) independent of the calendar view. The user can export the selected month in:
 - JSON.
 - CSV.
 - PNG calendar snapshot.

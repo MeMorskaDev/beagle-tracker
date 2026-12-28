@@ -6,7 +6,7 @@ The application handles personal data, encryption and offline persistence. Tests
 
 A release must be blocked if critical encryption, backup/restore, persistence or migration tests fail.
 
-The selected mobile compatibility baseline is Android 13+ / Chrome for Android 159+. This is not a claim that a physical target device has been certified. Follow [the local KDF benchmark procedure](platform-and-kdf-benchmark.md) on the intended least-capable supported phone and record its model, actual OS/browser versions and conditions. Automated desktop Chromium timings are functional tests only, not phone performance evidence or production KDF approval.
+The selected mobile compatibility baseline is Android 13+ / Chrome for Android 159+. This is not a claim that a physical target device has been certified. The recorded KDF measurements and review decision are in [platform-and-kdf-benchmark.md](platform-and-kdf-benchmark.md); the development-only benchmark UI was removed after approval. If the hardware floor or browser baseline changes, re-measure on the intended least-capable supported phone and record its model, actual OS/browser versions and conditions rather than silently weakening production parameters. Automated desktop Chromium timings are functional tests only, not phone performance evidence or production KDF approval.
 
 ## 2. Tooling
 
@@ -95,7 +95,7 @@ Phase 3 adds synthetic Web Crypto and fake-IndexedDB coverage for encrypted roun
 - Service worker does not cache health data.
 - Backup password is not persisted.
 
-The local KDF benchmark has deterministic tests for its fixed synthetic-input workload, warm-up/sample accounting, timing statistics, concurrency exclusion, cancellation/background invalidation, generic failure handling and explicit non-approval reports. Component coverage checks opt-in execution, incomplete/error states, navigation cancellation and in-memory reports. A native Chromium E2E test verifies that the Settings benchmark completes without network calls, database/credential changes or result persistence; it makes no device-performance assertion. The separate physical-device measurements and production KDF review are recorded in `platform-and-kdf-benchmark.md`.
+The development-only local KDF benchmark used for the Phase 3 review had deterministic service tests, component coverage and a native Chromium E2E test. Those tests and the Settings UI were removed after the production KDF parameters were approved; the physical-device measurements and production review remain recorded in `platform-and-kdf-benchmark.md`. KDF/wrapping behavior for production credentials and backups continues to be covered by encryption, credential, vault-service and backup-service tests.
 
 ## 6. Backup and export tests
 
@@ -153,7 +153,7 @@ At minimum, automate these Playwright journeys:
 11. Detect an update and apply it without interrupting an active edit.
 12. Test storage failure and ensure no false Saved state.
 
-Phase 6 hardening coverage adds production-preview E2E journeys for CSP enforcement/zero-violation core flows, quota failure with retained draft/blocked lock/retry, persistence-denied storage health, future-schema preservation without reset/downgrade, and an emulated Android Pixel 7 touch flow without horizontal overflow. Automated `@axe-core/playwright` WCAG 2.0/2.1/2.2 A/AA scans cover setup, recovery key, calendar with expanded legend/summary/export, day editor, Settings and dark mode; keyboard navigation, large-text 320px reflow and 44px touch-target checks run in production preview. Unit/component additions cover storage-health estimation/sanitisation, high-usage Warning/Healthy states and VaultGate storage/unsupported-version error UI with retry. Manual physical-device and screen-reader sign-off remains tracked in `release-checklist.md`.
+Phase 6 hardening coverage adds production-preview E2E journeys for CSP enforcement/zero-violation core flows, quota failure with retained draft/blocked lock/retry, persistence-denied storage health, future-schema preservation without reset/downgrade, and an emulated Android Pixel 7 touch flow without horizontal overflow. Automated `@axe-core/playwright` WCAG 2.0/2.1/2.2 A/AA scans cover setup, recovery key, calendar with expanded legend/summary, day editor, Settings (collapsed and expanded sections in light/dark themes) and dark mode; keyboard navigation, large-text 320px reflow and 44px touch-target checks run in production preview. Unit/component additions cover storage-health estimation/sanitisation, high-usage Warning/Healthy states and VaultGate storage/unsupported-version error UI with retry. The Settings refinement adds coverage for independent export-month navigation and Settings-based monthly exports in offline E2E flows. Manual physical-device and screen-reader sign-off remains tracked in `release-checklist.md`.
 
 ## 9. PWA/offline tests
 

@@ -8,12 +8,12 @@ Run locally or verify the GitHub Actions run for the release commit:
 
 - [ ] `npm ci` installs from the lockfile cleanly.
 - [ ] `npm run format:check`, `npm run lint`, `npm run typecheck`.
-- [ ] `npm test` — all unit, integration and component tests pass (157 tests at time of writing), including release-blocking encryption round-trip, PIN/recovery unlock, backup restore, wrong-password/corrupt-backup safety, IndexedDB write-error handling, migration preservation and observation business rules.
+- [ ] `npm test` — all unit, integration and component tests pass (147 tests at time of writing), including release-blocking encryption round-trip, PIN/recovery unlock, backup restore, wrong-password/corrupt-backup safety, IndexedDB write-error handling, migration preservation and observation business rules.
 - [ ] `npm run build`.
 - [ ] `npm run verify:pwa` — manifest, icons, precache allowlist and `SKIP_WAITING`/`clients.claim` checks pass.
 - [ ] `npm run verify:release` — production CSP is present and strict, only allowlisted public build files exist, no source maps/env/key/log files and no test fixtures/secrets appear in `dist`.
 - [ ] `npm audit --omit=dev --audit-level=high` has no high/critical production findings (currently zero production vulnerabilities; dev-tooling moderates documented in [release-notes.md](release-notes.md)).
-- [ ] `npm run test:e2e` — 24 Chromium journeys pass against dev and production preview, including accessibility axe scans, CSP violation check, quota failure, persistence-denied storage health, future-schema preservation, emulated Android Pixel 7 viewport, offline CRUD/exports, safe update activation and backup/restore.
+- [ ] `npm run test:e2e` — 25 Chromium journeys pass against dev and production preview, including accessibility axe scans (collapsed and expanded Settings sections), CSP violation check, quota failure, persistence-denied storage health, future-schema preservation, emulated Android Pixel 7 viewport, offline CRUD/exports from Settings, safe update activation and backup/restore.
 - [ ] GitHub Actions deployment succeeds from `main` and the Pages artifact is the validated `dist`.
 
 ## 2. Build contents and privacy review
@@ -34,13 +34,13 @@ These checks require a physical target phone and a desktop Chrome install. Recor
 - [ ] Create PIN and recovery key; save recovery key; confirm setup opens an empty calendar.
 - [ ] Add Morning Good and Evening symptom tags plus notes; verify autosave reaches **Saved to encrypted device storage.**
 - [ ] Reload/navigate months; lock and unlock; confirm data persists.
-- [ ] Test offline: after first successful load, enable airplane mode, reload, unlock, add/edit/delete observations, navigate months, export monthly CSV/PNG and an encrypted full backup.
+- [ ] Test offline: after first successful load, enable airplane mode, reload, unlock, add/edit/delete observations, navigate months, export monthly CSV/PNG from Settings → Monthly exports and an encrypted full backup.
 - [ ] Test backup share sheet and download fallback; restore the backup on a clean browser profile after rejecting a wrong password first.
 - [ ] Verify update notice when a new build is deployed; confirm activation waits for an open editor/pending/failed save and preserves data after restart.
 - [ ] Test auto-lock after configured timeout and on background/resume; test `Lock now`; test wrong-PIN throttling across reload and recovery with the saved recovery key.
 - [ ] Test change PIN and recovery-key regeneration preserve observations and invalidate old credentials.
 - [ ] Test Settings storage health with persistent storage granted/denied, and confirm a low-storage/write failure never shows Saved and allows retry.
-- [ ] Check screen-reader (TalkBack) labels for calendar days, period statuses, tag chips, editor controls, dialogs and Settings; check keyboard/switch navigation and large text/dark mode contrast.
+- [ ] Check screen-reader (TalkBack) labels for calendar days, period statuses, tag chips, editor controls, dialogs and Settings (including collapsible section summaries/expanded state and monthly export month controls); check keyboard/switch navigation and large text/dark mode contrast.
 
 ### Desktop Chrome
 

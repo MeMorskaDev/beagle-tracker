@@ -61,7 +61,7 @@ export default function RecoveryKeyDisplay({
       <label htmlFor="recovery-key-value">Recovery key (save now)</label>
       <textarea
         id="recovery-key-value"
-        className="benchmark-report recovery-key-value"
+        className="recovery-key-value"
         rows={3}
         readOnly
         value={recoveryKey}

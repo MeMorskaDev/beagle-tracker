@@ -155,13 +155,12 @@ export default function MonthlyExportPanel({
   }
 
   return (
-    <details id="monthly-export" className="monthly-export">
-      <summary>Export this month</summary>
+    <div id="monthly-export" className="monthly-export">
       <div className="monthly-export-body">
         <p className="settings-help">
-          Currently selected month: <strong>{heading}</strong>. Monthly exports
-          contain only observations from {heading}. They are not a full backup.
-          Files are created on this device; nothing is uploaded.
+          Monthly exports contain only observations from{' '}
+          <strong>{heading}</strong>. They are not a full backup. Files are
+          created on this device; nothing is uploaded.
         </p>
 
         <section
@@ -307,6 +306,6 @@ export default function MonthlyExportPanel({
           </p>
         )}
       </div>
-    </details>
+    </div>
   )
 }

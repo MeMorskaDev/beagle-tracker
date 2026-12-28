@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+} from 'react'
 import {
   formatDateLabel,
   formatMonthHeading,
@@ -10,7 +16,6 @@ import {
 import type { Observation, TagConfiguration } from '../domain/types'
 import { useObservations } from '../app/ObservationProvider'
 import DayEditor, { SaveStatus } from '../features/observations/DayEditor'
-import MonthlyExportPanel from '../features/backup/MonthlyExportPanel'
 import MonthlySummary from '../features/summary/MonthlySummary'
 import {
   loadTagConfiguration,
@@ -249,7 +254,9 @@ export default function CalendarPage() {
                       status?.kind === 'good'
                         ? 'Good'
                         : status?.kind === 'symptoms'
-                          ? status.tags.map((tag) => tag.name).join(', ')
+                          ? status.tags
+                              .map((tag) => `${tag.code} ${tag.name}`)
+                              .join(', ')
                           : 'No status'
                     return {
                       period,
@@ -269,12 +276,16 @@ export default function CalendarPage() {
                 const accessibleName = day.isFuture
                   ? `Read only ${formatDateLabel(day.date)}. ${daySummary}. Future dates cannot be edited`
                   : `Edit ${formatDateLabel(day.date)}. ${daySummary}`
+                const allGood = periods.every(
+                  (item) => item.status?.kind === 'good',
+                )
 
                 return (
                   <div
                     className={[
                       'calendar-day',
                       day.isWeekend && 'calendar-day-weekend',
+                      allGood && 'calendar-day-all-good',
                       !day.inDisplayedMonth && 'calendar-day-outside',
                       day.isToday && 'calendar-day-today',
                       day.isFuture && 'calendar-day-future',
@@ -292,28 +303,40 @@ export default function CalendarPage() {
                       disabled={
                         day.isFuture || tagConfigState.status !== 'ready'
                       }
-                      aria-label={accessibleName}
                       onClick={() => setSelectedDate(day.date)}
                     >
+                      <span className="sr-only">{accessibleName}. </span>
                       <time className="calendar-day-number" dateTime={day.date}>
                         {day.day}
-                      </time>
-                      {periods.map(({ period, status }) => (
-                        <span
-                          key={period}
-                          className={`period-indicator${status?.kind === 'good' ? ' period-good' : ''}`}
-                          aria-hidden="true"
-                        >
-                          {status?.kind === 'good'
-                            ? '✓'
-                            : status?.kind === 'symptoms'
-                              ? status.tags.map((tag) => (
-                                  <span key={tag.id} title={tag.name}>
-                                    {tag.code}
-                                  </span>
-                                ))
-                              : null}
-                        </span>
+                      </time>{' '}
+                      {periods.map(({ period, status }, index) => (
+                        <Fragment key={period}>
+                          <span
+                            className={`period-indicator${status?.kind === 'good' ? ' period-good' : ''}`}
+                          >
+                            {status?.kind === 'good'
+                              ? '✓'
+                              : status?.kind === 'symptoms'
+                                ? status.tags.map((tag, tagIndex) => (
+                                    <Fragment key={tag.id}>
+                                      {tagIndex > 0 ? ' ' : null}
+                                      <span
+                                        className="calendar-tag"
+                                        title={tag.name}
+                                        style={
+                                          {
+                                            '--tag-colour': tag.colour,
+                                          } as CSSProperties
+                                        }
+                                      >
+                                        {tag.code}
+                                      </span>
+                                    </Fragment>
+                                  ))
+                                : null}
+                          </span>
+                          {index < periods.length - 1 ? ' ' : null}
+                        </Fragment>
                       ))}
                     </button>
                   </div>
@@ -325,14 +348,6 @@ export default function CalendarPage() {
       </div>
 
       <MonthlySummary observations={observations} {...displayedMonth} />
-      {tagConfigState.status === 'ready' && (
-        <MonthlyExportPanel
-          year={displayedMonth.year}
-          month={displayedMonth.month}
-          observations={observations}
-          config={tagConfigState.result.config}
-        />
-      )}
       {!observations.length && (
         <section className="welcome-hint" aria-label="Getting started">
           <h2>Your calendar is ready</h2>

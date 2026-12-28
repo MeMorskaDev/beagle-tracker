@@ -1,5 +1,10 @@
 import { devices, expect, test } from '@playwright/test'
-import { completeSetup, setupFreshApp, unlockWithPin } from './vault'
+import {
+  completeSetup,
+  openSettingsSection,
+  setupFreshApp,
+  unlockWithPin,
+} from './vault'
 
 declare global {
   interface Window {
@@ -70,6 +75,7 @@ test('enforces the production Content Security Policy without blocking core flow
   await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'backup')
   await page
     .getByLabel('New backup password', { exact: true })
     .fill('synthetic-csp-backup-password')
@@ -173,6 +179,7 @@ test('shows persistence-denied storage health without implying durable storage',
   await dismissInstallGuideIfVisible(page)
 
   await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'storage')
   const panel = page.locator('.storage-health')
   await expect(panel).toContainText('Storage health status: Warning')
   await expect(panel).toContainText('Best effort')
@@ -274,12 +281,13 @@ test('runs the core flow on an emulated Android Chrome phone viewport without ho
 
     expect(await fits()).toBe(true)
     await page.getByText('Monthly summary', { exact: true }).click()
-    await page.locator('#monthly-export summary').click()
     expect(await fits()).toBe(true)
 
     await page.getByRole('link', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'Dark' }).click()
     await page.getByRole('button', { name: 'Large', exact: true }).click()
+    await openSettingsSection(page, 'monthly-exports')
+    await page.getByRole('button', { name: 'Previous export month' }).click()
     expect(await fits()).toBe(true)
 
     await page.getByRole('link', { name: 'Calendar', exact: true }).click()

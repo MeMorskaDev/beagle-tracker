@@ -185,6 +185,7 @@ Include:
 - Appearance: Light / Dark / System.
 - Text size: Small / Medium / Large; Medium is default.
 - Data management: export full backup and import/restore backup.
+- Monthly exports: JSON (encrypted/plaintext), CSV and PNG snapshot for an independently selected month (moved to Settings during Phase 6 refinement).
 - Security: change PIN.
 - Recovery key: instructions and regenerate workflow.
 - Inactivity auto-lock timeout.

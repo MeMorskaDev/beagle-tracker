@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, NavLink, Route, Routes } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import CalendarPage from '../pages/CalendarPage'
 import SettingsPage from '../pages/SettingsPage'
 import BackupReminderBanner from '../features/backup/BackupReminderBanner'
@@ -15,6 +15,7 @@ import { useVaultSession } from './VaultSessionProvider'
 export default function AppFrame() {
   const { requestLock, locking, lockError, clearLockError } = useVaultSession()
   const { installed } = usePwa()
+  const location = useLocation()
   const [showInstallGuide, setShowInstallGuide] = useState(
     () => !installed && !isInstallGuideDismissed(),
   )
@@ -102,7 +103,10 @@ export default function AppFrame() {
         )}
         <Routes>
           <Route path="/" element={<CalendarPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route
+            path="/settings"
+            element={<SettingsPage key={location.key} />}
+          />
         </Routes>
       </main>
       <footer className="app-footer">

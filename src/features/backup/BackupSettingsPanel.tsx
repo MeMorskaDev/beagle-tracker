@@ -127,13 +127,7 @@ export default function BackupSettingsPanel() {
   }
 
   return (
-    <fieldset
-      id="backup"
-      className="settings-group backup-settings"
-      aria-labelledby="backup-settings-title"
-      tabIndex={-1}
-    >
-      <legend id="backup-settings-title">Backup and restore</legend>
+    <div className="backup-settings">
       <p className="settings-help">
         Full backups include all observations, notes, statuses, tag snapshots
         and tag definitions. They never include your PIN, encryption keys or
@@ -280,6 +274,6 @@ export default function BackupSettingsPanel() {
           </div>
         </dl>
       </section>
-    </fieldset>
+    </div>
   )
 }

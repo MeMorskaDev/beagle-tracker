@@ -143,8 +143,7 @@ export default function SecuritySettingsPanel() {
   }
 
   return (
-    <fieldset className="settings-group security-settings">
-      <legend>Security</legend>
+    <div className="security-settings">
       <p className="settings-help">
         Your observations are encrypted at rest with AES-256-GCM. Changing the
         PIN or recovery key only rewraps the data key; observations are not
@@ -328,6 +327,6 @@ export default function SecuritySettingsPanel() {
           </p>
         )}
       </section>
-    </fieldset>
+    </div>
   )
 }

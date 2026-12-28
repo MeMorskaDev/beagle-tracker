@@ -39,13 +39,14 @@ The PIN and recovery key both unlock the same encrypted data key. The recovery k
 - **Clear morning/evening** removes that period without confirmation.
 - **Delete day** requires confirmation and removes both periods for that date.
 - If saving fails (for example because storage is full), the draft remains in memory, a persistent warning and **Retry** action appear, and **Saved** is never shown. Locking is also blocked until the pending failed change is resolved.
-- Calendar cells show Morning then Evening indicators: `✓` for Good, configured short codes for symptoms, and blank for unrecorded periods. Screen-reader labels announce the full date, both period statuses, note presence and read-only state.
+- Calendar cells show Morning then Evening indicators: a larger green `✓` for Good, compact colour-underlined short-code badges for symptom tags, and blank space for unrecorded periods. When both Morning and Evening are Good, the whole day cell receives a soft green background while still showing both check marks. Screen-reader labels announce the full date, both period statuses with tag codes/names, note presence and read-only state.
 
 ## 5. Calendar tools
 
 - **Previous month / Next month / Today** navigate months, including year boundaries.
 - **ⓘ Tags** opens the legend of current and historical tags with names and colours.
 - **Monthly summary** shows Good, symptom, unrecorded and per-tag counts for the selected month. Morning and Evening count separately; note-only periods count as unrecorded status; future dates in the month are included in the total.
+- Settings is organized into collapsible sections. Tap a section header to expand it: **Appearance** (open by default), **Backup and restore**, **Monthly exports**, **Security and recovery**, **Storage health**, and **Offline, installation and updates**.
 - **Settings → Appearance** offers Light, Dark, System and Small/Medium/Large text. Preferences are stored locally and persist across sessions.
 
 ## 6. Offline use and updates
@@ -79,7 +80,7 @@ Restore replaces observations only. Your current PIN, recovery key, appearance p
 
 ### Monthly exports
 
-From **Export this month** below the calendar you can create files for the selected month only:
+Open **Settings → Monthly exports** and choose the month with **Previous/Next** or **This month** (the export month is independent of the calendar view). You can create files for the selected month only:
 
 - **Monthly JSON:** encrypted (recommended, uses a separate password) or plaintext with a sensitive-data warning.
 - **Monthly CSV:** UTF-8, one row per recorded Morning/Evening observation, with spreadsheet formula characters neutralised.

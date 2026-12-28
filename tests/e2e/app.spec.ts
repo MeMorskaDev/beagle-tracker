@@ -3,6 +3,7 @@ import {
   completeSetup,
   inspectRawVault,
   lockNow,
+  openSettingsSection,
   setupFreshApp,
   TEST_PIN,
   TEST_PIN_CHANGED,
@@ -104,7 +105,7 @@ test('edits encrypted periods by keyboard, confirms deletion and restores focus'
   await page.keyboard.press('Escape')
   await expect(editor).not.toBeVisible()
   await expect(day).toBeFocused()
-  await expect(day).toContainText('CD')
+  await expect(day.locator('.calendar-tag')).toHaveText(['C', 'D'])
   await expect(day).toContainText('✓')
   await day.click()
   await expect(editor.getByLabel('Morning note', { exact: true })).toBeVisible()
@@ -374,6 +375,7 @@ test('changes PIN and replaces the recovery key while preserving observations', 
   await page.keyboard.press('Escape')
 
   await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'security')
   await page.getByLabel('Current PIN', { exact: true }).fill(TEST_PIN)
   await page.getByLabel('New PIN', { exact: true }).fill(TEST_PIN_CHANGED)
   await page
@@ -396,6 +398,7 @@ test('changes PIN and replaces the recovery key while preserving observations', 
   await expect(day).toContainText('✓')
 
   await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'security')
   await page
     .getByLabel('Current PIN to regenerate recovery key')
     .fill(TEST_PIN_CHANGED)
@@ -461,10 +464,75 @@ test('allows one active unlocked session across tabs', async ({
   }
 })
 
+test('highlights a whole day when both Morning and Evening are Good', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2026, 11, 15, 12) })
+  await setupFreshApp(page)
+  const day = page.locator('time[datetime="2026-12-15"]').locator('..')
+  const cell = day.locator('..')
+  await expect(cell).not.toHaveClass(/calendar-day-all-good/)
+
+  await day.click()
+  const editor = page.getByRole('dialog')
+  const morning = editor.getByRole('group', { name: 'Morning', exact: true })
+  const evening = editor.getByRole('group', { name: 'Evening', exact: true })
+  await morning.getByRole('button', { name: 'Good', exact: true }).click()
+  await expect(cell).not.toHaveClass(/calendar-day-all-good/)
+  await evening.getByRole('button', { name: 'Good', exact: true }).click()
+  await expect(editor.getByRole('status')).toContainText(
+    'Saved to encrypted device storage.',
+  )
+  await page.keyboard.press('Escape')
+
+  await expect(cell).toHaveClass(/calendar-day-all-good/)
+  await expect(day.locator('.period-good')).toHaveCount(2)
+
+  await day.click()
+  await evening.getByRole('button', { name: /^Good/ }).click()
+  await expect(editor.getByRole('status')).toContainText(
+    'Saved to encrypted device storage.',
+  )
+  await page.keyboard.press('Escape')
+  await expect(cell).not.toHaveClass(/calendar-day-all-good/)
+  await expect(day.locator('.period-good')).toHaveCount(1)
+})
+
+test('backup reminder opens and focuses the Backup and restore Settings section', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date(2026, 11, 15, 12) })
+  await setupFreshApp(page)
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'beagle:backup-metadata:v1',
+      JSON.stringify({
+        enabled: true,
+        intervalDays: 30,
+        initializedAt: '2026-01-01T00:00:00.000Z',
+        lastBackupAt: '2026-01-01T00:00:00.000Z',
+        nextReminderAt: '2026-01-31T00:00:00.000Z',
+      }),
+    )
+  })
+  await page.reload()
+  await unlockWithPin(page)
+  await expect(page.locator('aside.backup-reminder')).toBeVisible()
+  await page.getByRole('link', { name: 'Export backup' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  const backupSection = page.locator('#backup')
+  await expect(backupSection).toHaveAttribute('open', '')
+  await expect(backupSection).toBeFocused()
+  await expect(
+    page.getByLabel('New backup password', { exact: true }),
+  ).toBeVisible()
+})
+
 test('auto-locks after configured inactivity', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 11, 15, 12) })
   await setupFreshApp(page)
   await page.getByRole('link', { name: 'Settings' }).click()
+  await openSettingsSection(page, 'security')
   await page.getByLabel('Auto-lock after inactivity').selectOption('1')
   await page.getByRole('link', { name: 'Calendar', exact: true }).click()
   await page.clock.fastForward(61_000)
