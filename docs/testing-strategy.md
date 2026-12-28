@@ -153,6 +153,8 @@ At minimum, automate these Playwright journeys:
 11. Detect an update and apply it without interrupting an active edit.
 12. Test storage failure and ensure no false Saved state.
 
+Phase 6 hardening coverage adds production-preview E2E journeys for CSP enforcement/zero-violation core flows, quota failure with retained draft/blocked lock/retry, persistence-denied storage health, future-schema preservation without reset/downgrade, and an emulated Android Pixel 7 touch flow without horizontal overflow. Automated `@axe-core/playwright` WCAG 2.0/2.1/2.2 A/AA scans cover setup, recovery key, calendar with expanded legend/summary/export, day editor, Settings and dark mode; keyboard navigation, large-text 320px reflow and 44px touch-target checks run in production preview. Unit/component additions cover storage-health estimation/sanitisation, high-usage Warning/Healthy states and VaultGate storage/unsupported-version error UI with retry. Manual physical-device and screen-reader sign-off remains tracked in `release-checklist.md`.
+
 ## 9. PWA/offline tests
 
 - Manifest valid.
@@ -166,6 +168,8 @@ At minimum, automate these Playwright journeys:
 - Update notification and safe activation.
 - Previous cached app remains usable when offline.
 
+Phase 5 automated coverage includes unit/component tests for browser compatibility detection, update-manager registration/waiting/check/error/skip-waiting flow, install-guide persistence and install-prompt capture, provider guards for active edits, pending writes and failed writes, and PWA Settings/notice UI. `npm run verify:pwa` validates the production manifest, icon dimensions, link tags, precache allowlist and explicit `SKIP_WAITING` activation in CI. Production-preview Chromium E2E (`tests/e2e/pwa.spec.ts`) verifies cache allowlisting and absence of synthetic personal data in Cache Storage, offline reload/unlock/CRUD/month navigation, offline CSV/PNG/encrypted-backup downloads, simulated waiting-worker update notification without interrupting an open editor, confirmed update activation with data persistence, first-visit/Settings installation guide and the Firefox compatibility screen. Production-preview hardening/accessibility suites (`tests/e2e/hardening.spec.ts`, `tests/e2e/accessibility.spec.ts`) add CSP, quota/persistence/future-schema, axe and mobile-emulation coverage. Physical Android Chrome installability, offline/update flows and manual screen-reader checks remain owner sign-off items in `release-checklist.md`; `npm run verify:release` validates the CSP and public build contents in CI.
+
 ## 10. Accessibility and visual checks
 
 - WCAG 2.2 AA target.
@@ -178,7 +182,7 @@ At minimum, automate these Playwright journeys:
 - Large text mode.
 - No horizontal scrolling on supported viewports.
 
-Use automated accessibility checks where possible, supplemented by manual screen-reader and keyboard testing.
+Use automated accessibility checks where possible, supplemented by manual screen-reader and keyboard testing. Phase 6 runs `@axe-core/playwright` WCAG 2.0/2.1/2.2 A/AA scans across setup/recovery/calendar/editor/Settings in light and dark themes, plus keyboard, reflow and 44px touch-target checks. Contrast was adjusted to meet AA (light muted/accent tokens and dark primary-button text). Manual TalkBack/NVDA/VoiceOver and physical keyboard review remain owner sign-off items in `release-checklist.md`.
 
 ## 11. CI pipeline
 
@@ -190,10 +194,12 @@ On every push or pull request:
 5. Run component tests.
 6. Run Playwright end-to-end tests in the configured CI browser.
 7. Build production bundle.
-8. Validate PWA manifest/service worker output.
-9. Run dependency/security checks selected by the maintainer.
+8. Validate PWA manifest/service worker output (`npm run verify:pwa`).
+9. Validate release CSP and public build contents (`npm run verify:release`).
+10. Audit production dependencies (`npm audit --omit=dev --audit-level=high`).
+11. Run dependency/security checks selected by the maintainer.
 
-Deploy to GitHub Pages only after required checks pass on `main`.
+Deploy to GitHub Pages only after required checks pass on `main`. Manual physical-device and screen-reader release gates are recorded in `release-checklist.md`.
 
 ## 12. Release-blocking criteria
 

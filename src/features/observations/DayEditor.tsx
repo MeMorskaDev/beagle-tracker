@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useObservations } from '../../app/ObservationProvider'
+import { useOptionalPwaActions } from '../../app/PwaProvider'
 import { formatDateLabel, getLocalDateKey } from '../../domain/dates'
 import type {
   Observation,
@@ -158,12 +159,19 @@ export default function DayEditor({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const { observations, store } = useObservations()
+  const setActiveEdit = useOptionalPwaActions()?.setActiveEdit
   const [confirmDelete, setConfirmDelete] = useState(false)
   const deleteButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const restoreDeleteFocus = useRef(false)
   const readOnly = date > getLocalDateKey()
+
+  useEffect(() => {
+    if (!setActiveEdit) return
+    setActiveEdit(true)
+    return () => setActiveEdit(false)
+  }, [setActiveEdit])
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null

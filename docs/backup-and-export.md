@@ -230,3 +230,15 @@ These decisions resolve the Phase 4 gates in `implementation-plan.md`.
 - When overdue, a nonintrusive banner appears on app open after unlock with Dismiss and Export backup actions. Dismiss hides it for the rest of the local calendar day; the next day it remains overdue if still not backed up. No push/background reminders are used.
 - Only a successful full-backup export updates `lastBackupAt` and recomputes `nextReminderAt = lastBackupAt + intervalDays`.
 - Storage health shows Healthy/Warning/Error: Error when storage APIs cannot be read, Warning when persistent storage is not granted/supported or estimated origin usage is at least 85% of quota, otherwise Healthy. It also shows persistence policy, usage/quota estimates, last successful backup and next reminder.
+
+## 12. Operational recovery and verification
+
+The release checklist and [user guide](user-guide.md) contain the owner-facing backup and recovery procedure. The key verification points are:
+
+1. **Before real data entry:** create a full encrypted backup, download/share it to a private location, and record where it is stored. Also save the recovery key separately from the device.
+2. **Backup verification:** export an encrypted full backup from **Settings → Backup and restore**; confirm the UI reports success and the last-backup timestamp changes. Plaintext and monthly exports are intentionally not substitutes for a full backup.
+3. **Restore rehearsal:** on a clean browser profile (no existing encrypted vault data), set up a temporary vault, select the backup, first try an incorrect backup password (must fail with existing observations unchanged), then decrypt with the correct password, preview the timestamp/counts, tick confirmation and replace. Confirm restored observations and notes appear and that the current PIN/recovery key/preferences/reminder settings are preserved.
+4. **Wrong/corrupt/unsupported files:** wrong password, tampered ciphertext, malformed JSON, unsupported version and monthly exports selected for full restore must all fail without changing current observations. Automated coverage exercises these paths.
+5. **Forgotten PIN:** use the saved recovery key on the unlock screen and set a new PIN; observations remain because the same DEK is unwrapped. If both PIN and recovery key are lost, encrypted data is irrecoverable; recover from a full backup on a fresh profile.
+6. **Failed writes/quota:** a storage-full error leaves the previous committed observations and shows an explicit warning with Retry; the draft remains in memory and locking is refused until resolved. Never clear browser storage in response to an error; free space and retry, or use a compatible version if the error reports an unsupported vault version.
+7. **Manual device sign-off:** Android Chrome and desktop Chrome physical flows (export/share/restore) are recorded in [release-checklist.md](release-checklist.md); production-preview Chromium E2E covers the same automated paths in CI.

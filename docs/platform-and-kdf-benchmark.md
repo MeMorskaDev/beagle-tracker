@@ -43,4 +43,4 @@ Production setup and unlock now use the reviewed KDF parameters. The PIN is six 
 
 ## Security review status
 
-The Phase 3 KDF question is resolved for the recorded device and baseline. Recovery-key encoding/checksum, credential metadata, atomic setup, unlock/recovery, credential changes, persisted throttling, inactivity/manual locks, exclusive cross-tab session coordination and encrypted observation persistence are implemented with automated coverage. Backup/export, offline service-worker policy and full physical-device end-to-end release testing remain in later phases.
+The Phase 3 KDF question is resolved for the recorded device and baseline. Recovery-key encoding/checksum, credential metadata, atomic setup, unlock/recovery, credential changes, persisted throttling, inactivity/manual locks, exclusive cross-tab session coordination and encrypted observation persistence are implemented with automated coverage. Backup/export, offline service-worker policy, CSP and automated hardening are complete; physical-device end-to-end sign-off and live deployment confirmation are tracked in [release-checklist.md](release-checklist.md).

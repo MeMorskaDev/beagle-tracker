@@ -57,6 +57,12 @@ function renderApp() {
     <App
       service={new VaultService({ dbName: name })}
       coordinator={createCoordinator()}
+      support={{
+        supported: true,
+        browser: 'chrome',
+        blockingReasons: [],
+        notices: [],
+      }}
     />,
   )
 }

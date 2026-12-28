@@ -41,6 +41,15 @@ jobs:
       - name: Build production assets
         run: npm run build
 
+      - name: Validate PWA manifest and service worker
+        run: npm run verify:pwa
+
+      - name: Validate release build CSP and public contents
+        run: npm run verify:release
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 

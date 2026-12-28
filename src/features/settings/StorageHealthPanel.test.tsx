@@ -58,6 +58,32 @@ describe('storage health settings', () => {
     expect(screen.getByText('Best effort')).toBeInTheDocument()
   })
 
+  it('warns when persistent storage is granted but usage is near quota, and reports healthy otherwise', async () => {
+    storageApi({
+      persisted: async () => true,
+      persist: async () => true,
+      estimate: async () => ({ usage: 90, quota: 100 }),
+    })
+    const { unmount } = renderPanel()
+    expect(
+      await screen.findByText(/above 85% of the available/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Warning')).toBeInTheDocument()
+    unmount()
+
+    storageApi({
+      persisted: async () => true,
+      persist: async () => true,
+      estimate: async () => ({ usage: 10, quota: 100 }),
+    })
+    renderPanel()
+    expect(await screen.findByText('Healthy')).toBeInTheDocument()
+    expect(screen.getByText(/within the normal range/)).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Request persistent storage' }),
+    ).toBeDisabled()
+  })
+
   it('handles unavailable APIs and errors without resetting data', async () => {
     storageApi(undefined)
     const { unmount } = renderPanel()

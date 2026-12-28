@@ -22,10 +22,11 @@
   --page: #f5f8f7;
   --surface: #ffffff;
   --ink: #243c38;
-  --muted: #647a75;
+  --muted: #5b716c;
   --line: #dce7e3;
-  --accent: #247a69;
+  --accent: #237463;
   --accent-soft: #e5f1ed;
+  --on-accent: #ffffff;
 }
 
 * {
@@ -50,7 +51,7 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid #479987;
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -63,6 +64,7 @@ a {
   --line: #3b4d47;
   --accent: #8bc9b7;
   --accent-soft: #2d423b;
+  --on-accent: #10231e;
 }
 
 .app-shell {
@@ -84,6 +86,7 @@ a {
 
 .brand {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 10px;
   color: var(--accent);
@@ -105,6 +108,9 @@ a {
 }
 
 .nav-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   border-radius: 999px;
   padding: 10px 15px;
   color: var(--muted);
@@ -818,7 +824,6 @@ button:disabled {
 
 .calendar-day-outside {
   color: var(--muted);
-  opacity: 0.65;
 }
 
 .calendar-day-future {
@@ -925,7 +930,7 @@ button:disabled {
   border-color: var(--accent);
   padding-inline: 18px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 650;
 }
 
@@ -1151,6 +1156,117 @@ button:disabled {
   margin-left: 0;
 }
 
+.browser-compatibility-reasons {
+  margin: 0 0 16px;
+  padding-left: 1.25rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.install-guide {
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  background: var(--surface);
+}
+
+.install-guide-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.install-guide h2 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+
+.install-guide p {
+  line-height: 1.55;
+}
+
+.install-guide-steps {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 14px;
+  padding-left: 1.25rem;
+  line-height: 1.55;
+}
+
+.install-guide .today-button,
+.install-guide .primary-button,
+.update-notice .today-button,
+.update-notice .primary-button,
+.offline-notice .today-button,
+.pwa-settings > .today-button,
+.pwa-action-row .today-button,
+.pwa-action-row .primary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0;
+}
+
+.update-notice,
+.offline-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.update-notice p,
+.offline-notice p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.update-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.update-notice .vault-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.pwa-settings {
+  margin-top: 24px;
+}
+
+.pwa-update-section,
+.pwa-install-section {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+
+.pwa-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.pwa-settings .install-guide {
+  margin-top: 16px;
+  margin-bottom: 0;
+  background: var(--page);
+}
+
 @media (max-width: 480px) {
   .app-header {
     min-height: 72px;
@@ -1196,5 +1312,16 @@ button:disabled {
 
   .settings-group {
     padding: 18px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

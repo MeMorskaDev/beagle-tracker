@@ -6,6 +6,7 @@ import BackupSettingsPanel from '../features/backup/BackupSettingsPanel'
 import SecuritySettingsPanel from '../features/security/SecuritySettingsPanel'
 import StorageHealthPanel from '../features/settings/StorageHealthPanel'
 import KdfBenchmarkPanel from '../features/settings/KdfBenchmarkPanel'
+import PwaSettingsPanel from '../features/pwa/PwaSettingsPanel'
 
 const themes: Theme[] = ['light', 'dark', 'system']
 const textSizes: TextSize[] = ['small', 'medium', 'large']
@@ -75,6 +76,7 @@ export default function SettingsPage() {
       <BackupSettingsPanel />
       <SecuritySettingsPanel />
       <StorageHealthPanel />
+      <PwaSettingsPanel />
       <KdfBenchmarkPanel />
 
       <p className="settings-future">Beagle version {APP_VERSION}</p>

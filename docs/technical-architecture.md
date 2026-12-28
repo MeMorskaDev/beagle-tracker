@@ -170,6 +170,8 @@ After the first successful online load:
 
 The service worker must cache application assets and public configuration only. It must never cache personal observations, backup files, PINs, recovery keys or decrypted data.
 
+Implemented policy: the generated Workbox service worker uses an explicit precache allowlist of `index.html`, built JavaScript/CSS, `config/tags.yaml`, `manifest.webmanifest`, `favicon.svg` and `icons/*.png`; there are no runtime caching routes and the navigation fallback is limited to the app base path. A build verifier (`npm run verify:pwa`) checks the manifest, icons and precache allowlist, and production-preview E2E tests exercise offline use while asserting that Cache Storage contains no synthetic personal data. See [PWA, offline and update lifecycle](pwa-and-offline.md).
+
 ## 9. Update strategy
 
 - Check for updates at launch and periodically while online.
@@ -179,6 +181,8 @@ The service worker must cache application assets and public configuration only. 
 - Do not interrupt an active edit or pending write.
 - If offline, continue using the last successfully cached version.
 - Keep database migrations backward-compatible with the update flow and protect data before potentially destructive migration steps.
+
+Implemented behaviour: `registerType: 'prompt'` keeps a newly installed worker waiting. Beagle checks at launch, hourly while online, on `online` and manually from Settings; a waiting update shows a ready notice. Confirmation waits for pending observation writes, blocks while the day editor is open or a write is in the failed state, then sends `SKIP_WAITING` and reloads on controller change. Update checks while offline leave the cached version running.
 
 ## 10. GitHub Pages and CI/CD
 
@@ -192,8 +196,10 @@ The service worker must cache application assets and public configuration only. 
 - Do not include personal data or secrets in build artifacts.
 
 Suggested workflows:
-- `ci.yml`: install from lockfile, lint, type-check, unit/integration tests, production build, and any required security checks.
+- `ci.yml`: install from lockfile, format/lint/type-check, unit/integration/component tests, production build, PWA manifest/service-worker verification, release build/CSP/content verification, production dependency audit, Playwright E2E, then deploy from `main` after all checks pass.
 - `deploy.yml`: deploy the validated build to GitHub Pages.
+
+Production builds inject a strict meta Content Security Policy from `config/content-security-policy.txt` via a Vite `transformIndexHtml` build plugin (development server scripts/HMR intentionally remain outside the production policy). `scripts/verify-release-build.mjs` (`npm run verify:release`) checks the CSP, allowlisted `dist` files, absence of source maps/secrets/test fixtures and inline code. GitHub Pages cannot set arbitrary response headers, so the policy is meta-delivered and `frame-ancestors` is unavailable.
 
 ## 11. Browser support and feature detection
 
@@ -209,6 +215,8 @@ Feature-detect:
 
 If a non-primary browser is detected, show a friendly unsupported-browser message for Firefox and Samsung Internet in Phase 1. Avoid brittle user-agent-only checks where capability detection is more reliable.
 
+Implemented: the compatibility gate blocks Firefox and Samsung Internet with a friendly message and checks required capabilities (secure context/Web Crypto, IndexedDB and Web Locks). Missing Service Workers produce a non-blocking offline notice. The gate never opens, changes or resets stored data, and settings show the current compatibility baseline.
+
 ## 12. Performance and reliability
 
 - Keep the initial application bundle small.
@@ -221,8 +229,9 @@ If a non-primary browser is detected, show a friendly unsupported-browser messag
 
 ## 13. Open decisions and implementation notes
 
-1. **Cryptographic KDF parameters (resolved 2026-12-25):** production credential wrapping uses native Web Crypto PBKDF2-HMAC-SHA-256 with 600,000 iterations and unique 128-bit salts, deriving non-extractable AES-256-GCM wrapping keys. The project owner reviewed four benchmark reports on the recorded moto g82 5G and approved these parameters; full physical-device flow testing remains a Phase 6 release check. See [the benchmark record](platform-and-kdf-benchmark.md).
+1. **Cryptographic KDF parameters (resolved 2026-12-25):** production credential wrapping uses native Web Crypto PBKDF2-HMAC-SHA-256 with 600,000 iterations and unique 128-bit salts, deriving non-extractable AES-256-GCM wrapping keys. The project owner reviewed four benchmark reports on the recorded moto g82 5G and approved these parameters; physical-device flow sign-off is tracked in [release-checklist.md](release-checklist.md). See [the benchmark record](platform-and-kdf-benchmark.md).
 2. **Browser support floor (recorded):** the baseline remains Android 13 / Chrome 159+. The recorded minimum-performance device is a moto g82 5G (Android 13, Chrome 159.0.8154.112). Do not assume every phone with those versions has equivalent performance; revisit the hardware floor or parameters explicitly if it changes.
 3. **Monthly JSON encryption:** The full backup has a defined encrypted/plain choice. For monthly JSON, implement the same encrypted/plain choice. CSV is a plaintext interoperability format and must display a sensitive-data warning before export.
 4. **Data volume:** A simple encrypted-record collection is likely sufficient. Do not over-engineer indexing or sync for a single-user local dataset.
 5. **Security limitations:** Client-side PIN and encryption protect stored data against casual access to the browser profile/database, but cannot protect against a compromised device, malicious browser extension, XSS, or a determined attacker with control of the running device. Explain this in security documentation.
+6. **Content Security Policy (resolved Phase 6):** production builds inject the strict meta policy from `config/content-security-policy.txt` (same-origin resources only, no inline scripts/styles/eval/remote origins). GitHub Pages cannot set arbitrary headers, so `frame-ancestors` is unavailable; the built policy is verified by `npm run verify:release` and production-preview E2E.

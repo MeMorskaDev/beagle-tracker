@@ -1,11 +1,23 @@
+import { useState } from 'react'
 import { Link, NavLink, Route, Routes } from 'react-router-dom'
 import CalendarPage from '../pages/CalendarPage'
 import SettingsPage from '../pages/SettingsPage'
 import BackupReminderBanner from '../features/backup/BackupReminderBanner'
+import InstallGuide from '../features/pwa/InstallGuide'
+import UpdateNotice from '../features/pwa/UpdateNotice'
+import {
+  dismissInstallGuide,
+  isInstallGuideDismissed,
+} from '../services/pwa/install-guide'
+import { usePwa } from './PwaProvider'
 import { useVaultSession } from './VaultSessionProvider'
 
 export default function AppFrame() {
   const { requestLock, locking, lockError, clearLockError } = useVaultSession()
+  const { installed } = usePwa()
+  const [showInstallGuide, setShowInstallGuide] = useState(
+    () => !installed && !isInstallGuideDismissed(),
+  )
 
   return (
     <div className="app-shell min-h-screen px-4 sm:px-6">
@@ -65,6 +77,16 @@ export default function AppFrame() {
       </header>
 
       <main className="main-content">
+        <UpdateNotice />
+        {showInstallGuide && !installed && (
+          <InstallGuide
+            firstVisit
+            onDismiss={() => {
+              dismissInstallGuide()
+              setShowInstallGuide(false)
+            }}
+          />
+        )}
         <BackupReminderBanner />
         {lockError && (
           <div role="alert" className="configuration-warning lock-error">

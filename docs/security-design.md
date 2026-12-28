@@ -136,9 +136,10 @@ Encrypt backup data separately as described in `backup-and-export.md`.
 - Use a restrictive Content Security Policy compatible with GitHub Pages and the chosen build.
 - Avoid third-party scripts, analytics and remote fonts.
 - Do not include secrets in source code or build variables.
-- Keep service-worker caching limited to static application assets and public tag configuration.
+- Keep service-worker caching limited to static application assets and public tag configuration. The Phase 5 cache policy uses an explicit build-verified allowlist (`index.html`, built JS/CSS, `config/tags.yaml`, manifest, favicon and public icons) with no runtime caching routes; see `pwa-and-offline.md` §3.
 - Never cache decrypted records, backup contents or credentials.
 - Do not send observation content to logs, telemetry or crash reporting.
+- Content Security Policy (Phase 6): production builds inject an early meta policy from `config/content-security-policy.txt` that allows only same-origin resources (`default-src`, `script-src`, `style-src`, `img-src`, `font-src`, `connect-src`, `worker-src`, `manifest-src` = `'self'`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`) with no `unsafe-inline`, `unsafe-eval`, wildcard or remote origins. The meta policy is injected only in production builds because Vite’s dev server uses inline refresh scripts/HMR; `npm run verify:release` checks the built policy and `tests/e2e/hardening.spec.ts` verifies enforcement and zero violations while using the app. GitHub Pages cannot set arbitrary response headers, so `frame-ancestors`/HSTS-style headers are not available; this is a documented deployment limitation.
 
 ## 11. Lock and error states
 
@@ -186,4 +187,4 @@ Phase 4 adds encrypted and plaintext manual backups, full restore and monthly ex
 - CSV and plaintext JSON/PNG exports are generated locally and warned clearly. CSV formula prefixes are neutralised; PNG excludes notes and security data. Sharing/downloads never upload to a server and only report share success after the browser API resolves.
 - Monthly exports do not update the last-backup timestamp; only successful full-backup delivery updates reminder metadata (stored as non-sensitive localStorage metadata).
 
-Still pending for later phases: PWA/service-worker/offline policy (Phase 5), CSP and full physical-device end-to-end release testing (Phase 6). Synthetic tests and the recorded KDF benchmark do not replace physical-device release testing.
+Phase 5 adds the explicit service-worker cache allowlist and update-safety lifecycle documented in `pwa-and-offline.md`. Phase 6 adds the production meta CSP described above, release-build content/secret verification (`npm run verify:release`), accessibility hardening, quota/persistence/future-schema tests and the user guide/release checklist. Full physical-device end-to-end release testing, live deployment confirmation and manual screen-reader sign-off remain owner gates tracked in `release-checklist.md`; synthetic tests and the recorded KDF benchmark do not replace them.

@@ -11,6 +11,7 @@ import { requestPersistentStorage } from '../services/storage/storage-health'
 import { VaultAlreadyExistsError } from '../services/storage/errors'
 import { BackupStatusProvider } from './BackupStatusProvider'
 import { ObservationProvider } from './ObservationProvider'
+import { useOptionalPwaActions } from './PwaProvider'
 import { VaultSessionProvider } from './VaultSessionProvider'
 import { lockAfterPendingWrites } from './vault-lock'
 import AppFrame from './AppFrame'
@@ -43,9 +44,16 @@ export default function VaultGate({
   const [lockError, setLockError] = useState('')
   const gateRef = useRef(gate)
   const lockingRef = useRef(false)
+  const registerObservationStore =
+    useOptionalPwaActions()?.registerObservationStore
   useEffect(() => {
     gateRef.current = gate
   }, [gate])
+
+  useEffect(() => {
+    if (gate.phase !== 'unlocked' || !registerObservationStore) return
+    return registerObservationStore(gate.active.store)
+  }, [gate, registerObservationStore])
 
   useEffect(() => {
     let current = true

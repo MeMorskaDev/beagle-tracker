@@ -237,49 +237,72 @@ export default function CalendarPage() {
           </div>
           {weeks.map((week) => (
             <div className="calendar-week" role="row" key={week[0].date}>
-              {week.map((day) => (
-                <div
-                  className={[
-                    'calendar-day',
-                    day.isWeekend && 'calendar-day-weekend',
-                    !day.inDisplayedMonth && 'calendar-day-outside',
-                    day.isToday && 'calendar-day-today',
-                    day.isFuture && 'calendar-day-future',
-                  ]
-                    .filter(Boolean)
-                    .join(' ')}
-                  key={day.date}
-                  role="cell"
-                  aria-label={`${formatDateLabel(day.date)}${day.isFuture ? ', read only' : ''}`}
-                  aria-current={day.isToday ? 'date' : undefined}
-                >
-                  <button
-                    type="button"
-                    className="calendar-day-button"
-                    disabled={day.isFuture || tagConfigState.status !== 'ready'}
-                    aria-label={`Edit ${formatDateLabel(day.date)}${day.isFuture ? ', read only' : ''}`}
-                    onClick={() => setSelectedDate(day.date)}
+              {week.map((day) => {
+                const periods = (['morning', 'evening'] as const).map(
+                  (period) => {
+                    const observation = observations.find(
+                      (item) =>
+                        item.date === day.date && item.period === period,
+                    )
+                    const status = observation?.status
+                    const description =
+                      status?.kind === 'good'
+                        ? 'Good'
+                        : status?.kind === 'symptoms'
+                          ? status.tags.map((tag) => tag.name).join(', ')
+                          : 'No status'
+                    return {
+                      period,
+                      label: period === 'morning' ? 'Morning' : 'Evening',
+                      observation,
+                      status,
+                      description,
+                    }
+                  },
+                )
+                const daySummary = periods
+                  .map(
+                    (item) =>
+                      `${item.label}: ${item.description}${item.observation?.note ? ', has note' : ''}`,
+                  )
+                  .join('. ')
+                const accessibleName = day.isFuture
+                  ? `Read only ${formatDateLabel(day.date)}. ${daySummary}. Future dates cannot be edited`
+                  : `Edit ${formatDateLabel(day.date)}. ${daySummary}`
+
+                return (
+                  <div
+                    className={[
+                      'calendar-day',
+                      day.isWeekend && 'calendar-day-weekend',
+                      !day.inDisplayedMonth && 'calendar-day-outside',
+                      day.isToday && 'calendar-day-today',
+                      day.isFuture && 'calendar-day-future',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    key={day.date}
+                    role="cell"
+                    aria-label={`${formatDateLabel(day.date)}${day.isFuture ? ', read only' : ''}`}
+                    aria-current={day.isToday ? 'date' : undefined}
                   >
-                    <time className="calendar-day-number" dateTime={day.date}>
-                      {day.day}
-                    </time>
-                    {(['morning', 'evening'] as const).map((period) => {
-                      const observation = observations.find(
-                        (item) =>
-                          item.date === day.date && item.period === period,
-                      )
-                      const status = observation?.status
-                      const description =
-                        status?.kind === 'good'
-                          ? 'Good'
-                          : status?.kind === 'symptoms'
-                            ? status.tags.map((tag) => tag.name).join(', ')
-                            : 'No status'
-                      return (
+                    <button
+                      type="button"
+                      className="calendar-day-button"
+                      disabled={
+                        day.isFuture || tagConfigState.status !== 'ready'
+                      }
+                      aria-label={accessibleName}
+                      onClick={() => setSelectedDate(day.date)}
+                    >
+                      <time className="calendar-day-number" dateTime={day.date}>
+                        {day.day}
+                      </time>
+                      {periods.map(({ period, status }) => (
                         <span
                           key={period}
                           className={`period-indicator${status?.kind === 'good' ? ' period-good' : ''}`}
-                          aria-label={`${period === 'morning' ? 'Morning' : 'Evening'}: ${description}${observation?.note ? ', has note' : ''}`}
+                          aria-hidden="true"
                         >
                           {status?.kind === 'good'
                             ? '✓'
@@ -291,11 +314,11 @@ export default function CalendarPage() {
                                 ))
                               : null}
                         </span>
-                      )
-                    })}
-                  </button>
-                </div>
-              ))}
+                      ))}
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           ))}
         </div>
