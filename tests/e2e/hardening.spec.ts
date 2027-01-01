@@ -199,14 +199,15 @@ test('does not reset or downgrade a future vault schema and preserves stored dat
   await page.goto('/favicon.svg')
   await page.evaluate(() => {
     return new Promise<void>((resolve, reject) => {
-      // Dexie maps schema version 3 to IndexedDB version 30 (×10).
-      const request = indexedDB.open('beagle-vault', 30)
+      // Dexie maps schema version 4 to IndexedDB version 40 (×10).
+      const request = indexedDB.open('beagle-vault', 40)
       request.onupgradeneeded = () => {
         const db = request.result
         for (const store of [
           'records',
           'metadata',
           'credentials',
+          'settings',
           'future-marker',
         ]) {
           db.createObjectStore(store, { keyPath: 'id' })
@@ -256,7 +257,7 @@ test('does not reset or downgrade a future vault schema and preserves stored dat
       },
     )
   })
-  expect(stored.version).toBe(30)
+  expect(stored.version).toBe(40)
   expect(stored.marker).toMatchObject({
     id: 'future-marker',
     value: 'Synthetic future format',

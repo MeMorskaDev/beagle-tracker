@@ -241,6 +241,7 @@ test.describe('PWA, offline and update lifecycle', () => {
     const swPath = resolve('dist', 'sw.js')
     const originalServiceWorker = readFileSync(swPath)
     try {
+      await page.clock.install({ time: new Date(2026, 11, 15, 12) })
       await page.goto('/')
       await completeSetup(page)
       await waitForOfflineServiceWorker(page)

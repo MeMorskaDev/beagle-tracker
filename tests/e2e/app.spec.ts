@@ -208,7 +208,12 @@ test('stores only ciphertext at rest and locks and unlocks with the encrypted PI
   await page.keyboard.press('Escape')
 
   const stored = await inspectRawVault(page)
-  expect(stored.stores.sort()).toEqual(['credentials', 'metadata', 'records'])
+  expect(stored.stores.sort()).toEqual([
+    'credentials',
+    'metadata',
+    'records',
+    'settings',
+  ])
   expect(stored.recordCount).toBe(1)
   expect(stored.recordFields).toEqual([
     ['ciphertext', 'formatVersion', 'id', 'iv'],
