@@ -140,18 +140,18 @@ The Phase 3 session layer in `src/services/security/vault-service.ts` owns setup
 - Handle quota errors, transaction aborts and unavailable storage explicitly.
 - Locking must wait for active writes to settle. If a write fails, preserve the unsaved value in memory while the session remains unlocked and show an explicit error; do not silently discard it.
 
-## 7. YAML configuration
+## 7. Tag configuration
 
-Load `config/tags.yaml` as a static asset. Validate it at runtime with a schema:
+Load `config/tags.yaml` as a static asset and use it as the default configuration when the user has no saved override. User tag settings are stored inside the encrypted vault (`settings` table, Dexie schema version 3) and take precedence over the YAML defaults. Validate both sources with the same schema:
 - Unique permanent IDs.
 - Unique short codes within active configuration.
-- Required name, description and colour.
+- Required name, optional description and required colour.
 - Valid colour syntax.
-- No empty or malformed values.
+- No malformed values.
 
-If the newly fetched YAML is invalid, continue with the last known valid configuration cached locally. On a first-ever load with invalid configuration and no valid cache, show a blocking configuration error rather than rendering unusable tag controls.
+If the newly fetched YAML is invalid, continue with the last known valid configuration cached locally. A valid encrypted user configuration remains usable even if the YAML cannot be fetched. On a first-ever load with invalid configuration and no valid cache, show a blocking configuration error rather than rendering unusable tag controls.
 
-Configuration changes must not rewrite historical tag snapshots.
+`TagConfigurationProvider` shares the active configuration across the calendar, editor, legend, exports and Settings. Successful Settings edits apply immediately. Full backup restore replaces observations and tag configuration atomically. Configuration changes must not rewrite historical tag snapshots.
 
 ## 8. PWA and offline behaviour
 

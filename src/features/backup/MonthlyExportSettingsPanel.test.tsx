@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ObservationProvider } from '../../app/ObservationProvider'
+import { TagConfigurationProvider } from '../../app/TagConfigurationProvider'
 import { ObservationStore } from '../../services/observation-store'
 import MonthlyExportSettingsPanel from './MonthlyExportSettingsPanel'
 
@@ -32,7 +33,9 @@ function renderPanel() {
   )
   return render(
     <ObservationProvider store={store}>
-      <MonthlyExportSettingsPanel />
+      <TagConfigurationProvider>
+        <MonthlyExportSettingsPanel />
+      </TagConfigurationProvider>
     </ObservationProvider>,
   )
 }

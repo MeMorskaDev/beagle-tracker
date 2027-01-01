@@ -46,14 +46,15 @@ The PIN and recovery key both unlock the same encrypted data key. The recovery k
 - **Previous month / Next month / Today** navigate months, including year boundaries.
 - **ⓘ Tags** opens the legend of current and historical tags with names and colours.
 - **Monthly summary** shows Good, symptom, unrecorded and per-tag counts for the selected month. Morning and Evening count separately; note-only periods count as unrecorded status; future dates in the month are included in the total.
-- Settings is organized into collapsible sections. Tap a section header to expand it: **Appearance** (open by default), **Backup and restore**, **Monthly exports**, **Security and recovery**, **Storage health**, and **Offline, installation and updates**.
+- Settings is organized into collapsible sections. Tap a section header to expand it: **Appearance** (open by default), **Symptoms and tags**, **Backup and restore**, **Monthly exports**, **Security and recovery**, **Storage health**, and **Offline, installation and updates**.
 - **Settings → Appearance** offers Light, Dark, System and Small/Medium/Large text. Preferences are stored locally and persist across sessions.
+- **Settings → Symptoms and tags** lets you add, edit, reorder, activate/deactivate, delete and reset symptom tags. Changes apply immediately and are stored encrypted in the vault. Deactivating or removing a tag does not change historical entries; they keep the code, name and colour recorded at the time.
 
 ## 6. Offline use and updates
 
 After the first successful online load:
 
-- The app shell, icons and public tag configuration are cached for offline use.
+- The app shell, icons and public default tag configuration are cached for offline use. Custom tags are stored encrypted in the vault and also work offline.
 - Unlocking, viewing previous months, editing observations, monthly exports and backup/restore work offline.
 - The app never caches observations, notes, backups, PINs, recovery keys or decrypted state in Cache Storage; those stay in encrypted IndexedDB or local files.
 - When a new version is waiting, Beagle shows **“A new version of Beagle is ready.”** Select **Restart to update**. Beagle waits for pending saves and will not interrupt an open day editor or a failed unsaved change.
@@ -72,11 +73,11 @@ After the first successful online load:
 
 1. In **Settings → Backup and restore**, choose a full-backup file.
 2. For an encrypted backup, enter the backup password and select **Decrypt and preview**.
-3. Review the preview (export time, observation and day counts, date range).
-4. Read the replacement warning, tick the confirmation checkbox and select **Replace all observations**.
-5. On success, the calendar refreshes with the restored observations.
+3. Review the preview (export time, observation/day counts, symptom tag count and date range).
+4. Read the replacement warning, tick the confirmation checkbox and select **Replace all observations and tags**.
+5. On success, the calendar refreshes with the restored observations and symptom tag configuration.
 
-Restore replaces observations only. Your current PIN, recovery key, appearance preferences, auto-lock setting and reminder settings are preserved. Wrong passwords, malformed files, unsupported versions, monthly exports and failed transactions leave existing data unchanged. Export a fresh backup before restoring if you might need your current observations.
+Restore replaces observations and the symptom tag configuration together. Your current PIN, recovery key, appearance preferences, auto-lock setting and reminder settings are preserved. Wrong passwords, malformed files, unsupported versions, monthly exports and failed transactions leave existing data unchanged. Export a fresh backup before restoring if you might need your current observations or tags.
 
 ### Monthly exports
 

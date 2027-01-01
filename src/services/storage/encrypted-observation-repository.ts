@@ -1,11 +1,13 @@
 import { validateObservationCollection } from '../../domain/observation-validation'
-import type { Observation } from '../../domain/types'
+import type { Observation, TagConfiguration } from '../../domain/types'
+import { validateTagConfiguration } from '../../config/tag-config'
 import type { ObservationRepository } from '../observation-store'
 import type { CredentialMetadata } from '../security/credentials'
 import { decryptJson, encryptJson } from '../security/encryption'
 import {
   VAULT_FORMAT_VERSION,
   type EncryptedObservationRecord,
+  type EncryptedSettingRecord,
   type VaultDatabase,
   type VaultMetadata,
 } from './database'
@@ -20,6 +22,12 @@ import {
 
 const opaqueId =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const TAG_CONFIGURATION_SETTING_ID = 'tag-configuration'
+
+type TagConfigurationUpdate =
+  | { action: 'keep' }
+  | { action: 'clear' }
+  | { action: 'set'; config: TagConfiguration }
 
 export function validateVaultMetadata(metadata: VaultMetadata) {
   if (metadata.formatVersion !== VAULT_FORMAT_VERSION)
@@ -36,13 +44,39 @@ export function validateVaultMetadata(metadata: VaultMetadata) {
 
 async function readSnapshot(db: VaultDatabase) {
   try {
-    return await db.transaction('r', db.records, db.metadata, async () => ({
-      metadata: await db.metadata.get('vault'),
-      records: await db.records.toArray(),
-      metadataCount: await db.metadata.count(),
-    }))
+    return await db.transaction(
+      'r',
+      db.records,
+      db.metadata,
+      db.settings,
+      async () => ({
+        metadata: await db.metadata.get('vault'),
+        records: await db.records.toArray(),
+        settings: await db.settings.toArray(),
+        metadataCount: await db.metadata.count(),
+      }),
+    )
   } catch (error) {
     throw storageError(error)
+  }
+}
+
+function settingContext(vaultId: string) {
+  return [TAG_CONFIGURATION_SETTING_ID, vaultId] as const
+}
+
+async function decryptTagConfiguration(
+  payload: EncryptedSettingRecord,
+  key: CryptoKey,
+  vaultId: string,
+): Promise<TagConfiguration> {
+  try {
+    return validateTagConfiguration(
+      await decryptJson(key, payload, settingContext(vaultId)),
+      { allowEmpty: true },
+    )
+  } catch {
+    throw new VaultIntegrityError()
   }
 }
 
@@ -77,11 +111,13 @@ export class EncryptedObservationRepository implements ObservationRepository {
         db.records,
         db.metadata,
         db.credentials,
+        db.settings,
         async () => {
           if (
             (await db.metadata.count()) ||
             (await db.records.count()) ||
-            (await db.credentials.count())
+            (await db.credentials.count()) ||
+            (await db.settings.count())
           )
             throw new VaultAlreadyExistsError()
           await db.metadata.add({
@@ -107,14 +143,22 @@ export class EncryptedObservationRepository implements ObservationRepository {
   ): Promise<{
     repository: EncryptedObservationRepository
     observations: Observation[]
+    tagConfiguration: TagConfiguration | null
   }> {
-    const { metadata, records, metadataCount } = await readSnapshot(db)
+    const { metadata, records, settings, metadataCount } =
+      await readSnapshot(db)
     if (!metadata) {
-      if (records.length || metadataCount) throw new VaultIntegrityError()
+      if (records.length || metadataCount || settings.length)
+        throw new VaultIntegrityError()
       throw new VaultNotInitializedError()
     }
     if (metadataCount !== 1) throw new VaultIntegrityError()
     validateVaultMetadata(metadata)
+    if (
+      settings.length > 1 ||
+      (settings.length === 1 && settings[0].id !== TAG_CONFIGURATION_SETTING_ID)
+    )
+      throw new VaultIntegrityError()
     const manifest = await decryptJson(key, metadata.manifest, [
       'manifest',
       metadata.vaultId,
@@ -146,6 +190,9 @@ export class EncryptedObservationRepository implements ObservationRepository {
     } catch {
       throw new VaultIntegrityError()
     }
+    const tagConfiguration = settings.length
+      ? await decryptTagConfiguration(settings[0], key, metadata.vaultId)
+      : null
     return {
       repository: new EncryptedObservationRepository(
         db,
@@ -154,6 +201,7 @@ export class EncryptedObservationRepository implements ObservationRepository {
         metadata.revision,
       ),
       observations,
+      tagConfiguration,
     }
   }
 
@@ -161,14 +209,40 @@ export class EncryptedObservationRepository implements ObservationRepository {
     // Validation and encryption are outside the IDB transaction. Awaiting Web
     // Crypto inside an IDB transaction risks premature auto-commit.
     const candidate = validateObservationCollection(observations)
-    const operation = this.queue.then(() => this.replace(candidate))
+    return this.enqueueReplacement(candidate, { action: 'keep' })
+  }
+
+  async restoreBackup(
+    observations: readonly Observation[],
+    tagConfiguration: TagConfiguration,
+  ): Promise<void> {
+    const candidate = validateObservationCollection(observations)
+    const config = validateTagConfiguration(tagConfiguration, {
+      allowEmpty: true,
+    })
+    return this.enqueueReplacement(candidate, {
+      action: 'set',
+      config,
+    })
+  }
+
+  private enqueueReplacement(
+    observations: Observation[],
+    tagUpdate: TagConfigurationUpdate,
+  ): Promise<void> {
+    const operation = this.queue.then(() =>
+      this.replace(observations, tagUpdate),
+    )
     this.queue = operation.catch(() => {
       /* Keep the queue usable after failure. */
     })
     return operation
   }
 
-  private async replace(observations: Observation[]) {
+  private async replace(
+    observations: Observation[],
+    tagUpdate: TagConfigurationUpdate,
+  ) {
     if (this.revision >= Number.MAX_SAFE_INTEGER)
       throw new UnsupportedVaultVersionError()
     const revision = this.revision + 1
@@ -190,11 +264,23 @@ export class EncryptedObservationRepository implements ObservationRepository {
       { recordIds: records.map((record) => record.id) },
       ['manifest', this.vaultId, revision],
     )
+    const encryptedSetting =
+      tagUpdate.action === 'set'
+        ? {
+            id: TAG_CONFIGURATION_SETTING_ID,
+            ...(await encryptJson(
+              this.key,
+              tagUpdate.config,
+              settingContext(this.vaultId),
+            )),
+          }
+        : null
     try {
       await this.db.transaction(
         'rw',
         this.db.records,
         this.db.metadata,
+        this.db.settings,
         async () => {
           const current = await this.db.metadata.get('vault')
           if (
@@ -208,6 +294,11 @@ export class EncryptedObservationRepository implements ObservationRepository {
           // as replacement, so independent tabs cannot silently lose updates.
           await this.db.records.clear()
           await this.db.records.bulkAdd(records)
+          if (tagUpdate.action === 'set' && encryptedSetting) {
+            await this.db.settings.put(encryptedSetting)
+          } else if (tagUpdate.action === 'clear') {
+            await this.db.settings.delete(TAG_CONFIGURATION_SETTING_ID)
+          }
           await this.db.metadata.put({
             id: 'vault',
             formatVersion: VAULT_FORMAT_VERSION,
@@ -228,5 +319,68 @@ export class EncryptedObservationRepository implements ObservationRepository {
     }
     // Resolve only after Dexie's complete transaction promise, not a put().
     this.revision = revision
+  }
+
+  async readTagConfiguration(): Promise<TagConfiguration | null> {
+    const row = await this.readSetting()
+    if (!row) return null
+    return decryptTagConfiguration(row, this.key, this.vaultId)
+  }
+
+  async saveTagConfiguration(value: TagConfiguration): Promise<void> {
+    const config = validateTagConfiguration(value, { allowEmpty: true })
+    const encrypted: EncryptedSettingRecord = {
+      id: TAG_CONFIGURATION_SETTING_ID,
+      ...(await encryptJson(this.key, config, settingContext(this.vaultId))),
+    }
+    await this.writeSetting(encrypted)
+  }
+
+  async resetTagConfiguration(): Promise<void> {
+    await this.writeSetting(null)
+  }
+
+  private async readSetting(): Promise<EncryptedSettingRecord | null> {
+    try {
+      const rows = await this.db.settings.toArray()
+      if (rows.length === 0) return null
+      if (rows.length !== 1 || rows[0].id !== TAG_CONFIGURATION_SETTING_ID) {
+        throw new VaultIntegrityError()
+      }
+      return rows[0]
+    } catch (error) {
+      if (error instanceof VaultIntegrityError) throw error
+      throw storageError(error)
+    }
+  }
+
+  private async writeSetting(
+    encrypted: EncryptedSettingRecord | null,
+  ): Promise<void> {
+    try {
+      await this.db.transaction(
+        'rw',
+        this.db.settings,
+        this.db.metadata,
+        async () => {
+          const current = await this.db.metadata.get('vault')
+          if (!current || current.vaultId !== this.vaultId)
+            throw new VaultIntegrityError()
+          validateVaultMetadata(current)
+          if (encrypted) {
+            await this.db.settings.put(encrypted)
+          } else {
+            await this.db.settings.delete(TAG_CONFIGURATION_SETTING_ID)
+          }
+        },
+      )
+    } catch (error) {
+      if (
+        error instanceof VaultIntegrityError ||
+        error instanceof UnsupportedVaultVersionError
+      )
+        throw error
+      throw storageError(error)
+    }
   }
 }

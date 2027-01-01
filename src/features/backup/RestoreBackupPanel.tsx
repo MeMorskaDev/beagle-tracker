@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { useObservations } from '../../app/ObservationProvider'
+import { useTagConfiguration } from '../../app/TagConfigurationProvider'
 import {
   createBackupPreview,
   type BackupPreview,
@@ -30,6 +31,7 @@ function readFileText(file: File): Promise<string> {
 
 export default function RestoreBackupPanel() {
   const { observations, store } = useObservations()
+  const { refresh: refreshTagConfiguration } = useTagConfiguration()
   const [fileKey, setFileKey] = useState(0)
   const [encryptedPending, setEncryptedPending] =
     useState<ValidatedEncryptedBackupContainer | null>(null)
@@ -53,7 +55,9 @@ export default function RestoreBackupPanel() {
   function cancelRestore() {
     clearSelection()
     setError('')
-    setMessage('Restore cancelled. Existing observations were not changed.')
+    setMessage(
+      'Restore cancelled. Existing observations and symptom tags were not changed.',
+    )
   }
 
   async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -123,17 +127,21 @@ export default function RestoreBackupPanel() {
     setError('')
     setMessage('')
     try {
-      await store.restoreAll(previewState.document.data.observations)
+      await store.restoreAll(previewState.document.data.observations, {
+        version: 1,
+        tags: previewState.document.data.tagDefinitions,
+      })
+      await refreshTagConfiguration()
       const { observationCount, dayCount } = previewState.preview
       clearSelection()
       setMessage(
-        `Backup restored. ${observationCount} observation${observationCount === 1 ? '' : 's'} across ${dayCount} day${dayCount === 1 ? '' : 's'} ${observationCount === 1 ? 'is' : 'are'} now active.`,
+        `Backup restored. ${observationCount} observation${observationCount === 1 ? '' : 's'} across ${dayCount} day${dayCount === 1 ? '' : 's'} ${observationCount === 1 ? 'is' : 'are'} now active, and the saved symptom tags were restored.`,
       )
     } catch (caught) {
       setError(
         describeBackupError(
           caught,
-          'Restore failed. Existing observations were not changed.',
+          'Restore failed. Existing observations and symptom tags were not changed.',
         ),
       )
     } finally {
@@ -145,9 +153,10 @@ export default function RestoreBackupPanel() {
     <section className="backup-restore" aria-labelledby="restore-title">
       <h3 id="restore-title">Restore full backup</h3>
       <p className="settings-help">
-        Restoring replaces all current observations with the backup. Encrypted
-        and plaintext full backups are detected automatically. Monthly exports
-        cannot be restored as full backups.
+        Restoring replaces all current observations and symptom tag
+        configuration with the backup. Encrypted and plaintext full backups are
+        detected automatically. Monthly exports cannot be restored as full
+        backups.
       </p>
       <div className="backup-field">
         <label htmlFor="restore-backup-file">
@@ -239,6 +248,10 @@ export default function RestoreBackupPanel() {
               <dt>Days with records</dt>
               <dd>{previewState.preview.dayCount}</dd>
             </div>
+            <div>
+              <dt>Symptom tags</dt>
+              <dd>{previewState.preview.tagDefinitionCount}</dd>
+            </div>
             {previewState.preview.dateFrom && (
               <div>
                 <dt>Date range</dt>
@@ -258,10 +271,10 @@ export default function RestoreBackupPanel() {
             replaced.
           </p>
           <div className="vault-warning">
-            Restore replaces all current tracker observations and cannot be
-            undone. Export a backup of your current data first if you have not
-            already. Your current PIN, recovery key, appearance preferences and
-            reminder settings are preserved.
+            Restore replaces all current tracker observations and symptom tag
+            configuration and cannot be undone. Export a backup of your current
+            data first if you have not already. Your current PIN, recovery key,
+            appearance preferences and reminder settings are preserved.
           </div>
           <label className="vault-confirm">
             <input
@@ -270,7 +283,8 @@ export default function RestoreBackupPanel() {
               disabled={busy === 'restoring'}
               onChange={(event) => setAcknowledged(event.target.checked)}
             />{' '}
-            I understand that restoring replaces all current observations
+            I understand that restoring replaces all current observations and
+            symptom tags
           </label>
           <div className="export-actions">
             <button
@@ -279,7 +293,9 @@ export default function RestoreBackupPanel() {
               disabled={!acknowledged || busy !== null}
               onClick={confirmRestore}
             >
-              {busy === 'restoring' ? 'Restoring…' : 'Replace all observations'}
+              {busy === 'restoring'
+                ? 'Restoring…'
+                : 'Replace all observations and tags'}
             </button>
             <button
               type="button"

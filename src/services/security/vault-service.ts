@@ -1,4 +1,4 @@
-import type { Observation } from '../../domain/types'
+import type { Observation, TagConfiguration } from '../../domain/types'
 import {
   credentialContext,
   createCredentialSetup,
@@ -54,10 +54,12 @@ async function readRows(db: VaultDatabase) {
       db.records,
       db.metadata,
       db.credentials,
+      db.settings,
       async () => ({
         vaults: await db.metadata.toArray(),
         credentials: await db.credentials.toArray(),
         recordCount: await db.records.count(),
+        settingCount: await db.settings.count(),
       }),
     )
   } catch (error) {
@@ -68,14 +70,15 @@ async function readRows(db: VaultDatabase) {
 async function readVaultState(db: VaultDatabase): Promise<VaultState> {
   const rows = await readRows(db)
   if (rows.vaults.length === 0 && rows.credentials.length === 0) {
-    if (rows.recordCount) throw new VaultIntegrityError()
+    if (rows.recordCount || rows.settingCount) throw new VaultIntegrityError()
     throw new VaultNotInitializedError()
   }
   if (
     rows.vaults.length !== 1 ||
     rows.vaults[0].id !== 'vault' ||
     rows.credentials.length !== 1 ||
-    rows.credentials[0].id !== 'credentials'
+    rows.credentials[0].id !== 'credentials' ||
+    rows.settingCount > 1
   ) {
     throw new VaultIntegrityError()
   }
@@ -165,14 +168,36 @@ async function resetPinFailures(
 export class UnlockedVaultSession {
   private db: VaultDatabase | null
 
+  tagConfiguration: TagConfiguration | null
+
   constructor(
     db: VaultDatabase,
     readonly repository: EncryptedObservationRepository,
     readonly observations: readonly Observation[],
     readonly vaultId: string,
     private readonly now: () => number,
+    tagConfiguration: TagConfiguration | null = null,
   ) {
     this.db = db
+    this.tagConfiguration = tagConfiguration
+  }
+
+  async saveTagConfiguration(config: TagConfiguration): Promise<void> {
+    this.requireDb()
+    await this.repository.saveTagConfiguration(config)
+    this.tagConfiguration = config
+  }
+
+  async resetTagConfiguration(): Promise<void> {
+    this.requireDb()
+    await this.repository.resetTagConfiguration()
+    this.tagConfiguration = null
+  }
+
+  async reloadTagConfiguration(): Promise<TagConfiguration | null> {
+    this.requireDb()
+    this.tagConfiguration = await this.repository.readTagConfiguration()
+    return this.tagConfiguration
   }
 
   private requireDb(): VaultDatabase {
@@ -273,7 +298,8 @@ export class VaultService {
       if (
         rows.vaults.length === 0 &&
         rows.credentials.length === 0 &&
-        rows.recordCount === 0
+        rows.recordCount === 0 &&
+        rows.settingCount === 0
       ) {
         return 'uninitialized'
       }
@@ -281,7 +307,8 @@ export class VaultService {
         rows.vaults.length !== 1 ||
         rows.credentials.length !== 1 ||
         rows.vaults[0].id !== 'vault' ||
-        rows.credentials[0].id !== 'credentials'
+        rows.credentials[0].id !== 'credentials' ||
+        rows.settingCount > 1
       ) {
         throw new VaultIntegrityError()
       }
@@ -357,7 +384,7 @@ export class VaultService {
         }))
         throw new InvalidPinError(failedAttempts, nextAllowedAttemptAt)
       }
-      const { repository, observations } =
+      const { repository, observations, tagConfiguration } =
         await EncryptedObservationRepository.open(db, sessionKey)
       if (
         credentials.failedAttempts !== 0 ||
@@ -372,6 +399,7 @@ export class VaultService {
         observations,
         vault.vaultId,
         this.now,
+        tagConfiguration,
       )
     } finally {
       if (!keepOpen) db.close()
@@ -416,7 +444,7 @@ export class VaultService {
         credentialContext(vault.vaultId, 'pin'),
         'session',
       )
-      const { repository, observations } =
+      const { repository, observations, tagConfiguration } =
         await EncryptedObservationRepository.open(db, sessionKey)
       await updateCredentials(db, vault.vaultId, (current) =>
         withoutNextAllowed({ ...current, pin, failedAttempts: 0 }),
@@ -428,6 +456,7 @@ export class VaultService {
         observations,
         vault.vaultId,
         this.now,
+        tagConfiguration,
       )
     } finally {
       if (!keepOpen) db.close()

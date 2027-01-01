@@ -121,9 +121,9 @@ Each date cell shows two compact indicators in a fixed order: Morning, then Even
 
 ## 6. Tag configuration and legend
 
-Tags are configured in `config/tags.yaml`, not in the application UI.
+Tags can be configured by the user in **Settings → Symptoms and tags** and are stored encrypted inside the vault. `config/tags.yaml` provides the bundled first-run defaults and is used whenever the user has not created a saved override.
 
-Initial tags:
+Initial default tags:
 
 | ID | Code | Name |
 |---|---|---|
@@ -133,26 +133,26 @@ Initial tags:
 
 The ID values above are proposed stable identifiers and should be treated as permanent once released. The display name `Apocalypse` is intentional and must not be corrected or replaced.
 
-Each YAML tag definition includes:
+Each tag definition includes:
 - Permanent unique ID.
-- Short display code.
+- Short display code, unique among active tags.
 - Display name.
-- Description.
+- Optional description.
 - Colour.
 
 The period editor shows the short code only, as large selectable chips. It does not show the full descriptions beside every chip.
 
-A small `ⓘ Tags` control near the calendar opens a collapsible legend. The legend shows code, full name and colour. It is generated from YAML and must also make historical inactive tags understandable.
+A small `ⓘ Tags` control near the calendar opens a collapsible legend. The legend shows code, full name and colour. It is generated from the active configuration and must also make historical inactive tags understandable.
 
 ### Configuration change semantics
 
-- New tags become available after a valid app/configuration update.
-- Tag changes require a repository YAML update and redeployment.
-- No in-app tag admin or acknowledgement workflow.
+- Users can add, edit, activate/deactivate, reorder, delete and reset symptom tags in Settings.
+- Successful tag changes apply immediately to new entries and are stored encrypted in the vault.
+- Reset to defaults removes the saved override and restores the bundled YAML defaults.
 - Each recorded tag is stored as a snapshot containing ID, code/name and colour at the time of recording.
-- Removing a tag from YAML must not delete historical records or make old tags unintelligible.
+- Removing or deactivating a tag must not delete historical records or make old tags unintelligible.
 - Renaming a tag affects new entries only; existing snapshots retain their historical label.
-- Invalid YAML must not break the application. Retain the last known valid configuration and show a clear configuration warning.
+- Invalid bundled YAML must not break the application. Retain the last known valid configuration and show a clear configuration warning. A valid saved user configuration takes precedence over the bundled YAML.
 - Tag IDs must never be reused for a different meaning.
 
 ## 7. Monthly summary
@@ -184,6 +184,7 @@ A dedicated Settings screen is accessible through a gear icon from the calendar.
 Include:
 - Appearance: Light / Dark / System.
 - Text size: Small / Medium / Large; Medium is default.
+- Symptoms and tags: add, edit, reorder, activate/deactivate, delete and reset to defaults.
 - Data management: export full backup and import/restore backup.
 - Monthly exports: JSON (encrypted/plaintext), CSV and PNG snapshot for an independently selected month (moved to Settings during Phase 6 refinement).
 - Security: change PIN.
@@ -193,7 +194,7 @@ Include:
 - Storage health/status.
 - Application version.
 
-No tag administration and no full reset control.
+There is no full reset control for observations; reset to defaults only restores default symptom tags.
 
 ## 9. Appearance and branding
 

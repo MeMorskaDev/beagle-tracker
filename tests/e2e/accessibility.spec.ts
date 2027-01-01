@@ -100,6 +100,7 @@ test('passes automated WCAG 2.2 A/AA checks across setup, calendar, editor, sett
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expectNoAccessibilityViolations(page, 'settings light')
   for (const id of [
+    'tags',
     'backup',
     'monthly-exports',
     'security',

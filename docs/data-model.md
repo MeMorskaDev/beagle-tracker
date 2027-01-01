@@ -39,7 +39,9 @@ interface Observation {
 
 A period with no Good/Symptoms status may still have a note. A note-only period is a valid Observation with `status` absent. When both status and note are empty, represent the period by the absence of an Observation record; do not persist empty records solely to represent unrecorded periods.
 
-## 3. Tag YAML
+## 3. Tag configuration
+
+User-customized tag configuration is stored as an encrypted vault setting. When present, it takes precedence over the bundled `config/tags.yaml` defaults. Resetting to defaults removes the saved override. The YAML file remains the first-run/default seed.
 
 Example `config/tags.yaml`:
 
@@ -70,7 +72,7 @@ tags:
 
 The developer/designer must select actual colour values that meet contrast requirements. The ellipses above are placeholders, not valid production values.
 
-`id` is permanent and unique. Do not reuse a removed ID for a different condition. `active` controls whether a tag is offered for new observations; it does not hide historical snapshots.
+`id` is permanent and unique. Do not reuse a removed ID for a different condition. `active` controls whether a tag is offered for new observations; it does not hide historical snapshots. `description` is optional for user-created tags and saved as an empty string when omitted. Full backups include the tag definitions and full restore replaces both observations and tag configuration atomically.
 
 ## 4. Tag snapshot semantics
 

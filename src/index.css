@@ -1078,6 +1078,107 @@ button:disabled {
   font-size: 0.88rem;
 }
 
+.tag-settings-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.tag-settings-item {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  background: var(--page);
+}
+
+.tag-settings-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tag-settings-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tag-settings-text span {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.tag-settings-actions,
+.tag-settings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-settings-actions .today-button,
+.tag-settings-toolbar .today-button {
+  margin-left: 0;
+}
+
+.tag-settings-confirm {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.tag-settings-confirm p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+
+.tag-settings-confirm .primary-button {
+  margin-left: 0;
+}
+
+.tag-settings-form {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.tag-settings-form h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.tag-settings-fields {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tag-settings-fields label {
+  font-weight: 650;
+}
+
+.tag-settings-fields .settings-help {
+  margin: -4px 0 4px;
+}
+
+.tag-colour-picker {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 4px;
+  background: var(--surface);
+}
+
+.tag-settings-form .primary-button {
+  margin-left: 0;
+}
+
 .settings-future {
   margin: 18px 4px 0;
   text-align: center;

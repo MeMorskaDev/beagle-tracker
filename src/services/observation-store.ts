@@ -1,8 +1,17 @@
-import type { Observation, ObservationStatus, Period } from '../domain/types'
+import type {
+  Observation,
+  ObservationStatus,
+  Period,
+  TagConfiguration,
+} from '../domain/types'
 
 export interface ObservationRepository {
   // Resolve only after the complete replacement has committed atomically.
   replaceAll(observations: readonly Observation[]): Promise<void>
+  restoreBackup?(
+    observations: readonly Observation[],
+    tagConfiguration: TagConfiguration,
+  ): Promise<void>
 }
 
 export type SaveState = 'idle' | 'saving' | 'session' | 'saved' | 'error'
@@ -104,10 +113,17 @@ export class ObservationStore {
    * and a failed replacement leaves them unchanged. Queued earlier writes
    * cannot overwrite the restore because they run before it in this queue.
    */
-  async restoreAll(observations: readonly Observation[]): Promise<void> {
+  async restoreAll(
+    observations: readonly Observation[],
+    tagConfiguration?: TagConfiguration,
+  ): Promise<void> {
     const candidate = structuredClone(observations) as Observation[]
     const operation = this.queue.then(async () => {
-      await this.repository.replaceAll(candidate)
+      if (tagConfiguration && this.repository.restoreBackup) {
+        await this.repository.restoreBackup(candidate, tagConfiguration)
+      } else {
+        await this.repository.replaceAll(candidate)
+      }
       this.revision += 1
       this.publish({ observations: candidate, saveState: this.savedState() })
     })

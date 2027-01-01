@@ -1,5 +1,26 @@
 # Beagle — Release Notes
 
+## Version 1.1.0 — Configurable symptom tags
+
+Released: 2027-01-01
+
+### Highlights
+
+- **Symptoms and tags in Settings:** add, edit, reorder, activate/deactivate, delete and reset symptom tags from the app. Tags support a name, 1–3 character code, optional description and colour.
+- **Immediate updates:** successful tag changes update the calendar legend, period editor, monthly summary, exports and backup export without reloading.
+- **Encrypted custom tags:** user tag configuration is stored inside the encrypted vault. Custom tag names, descriptions and colours are not written to plaintext local storage or IndexedDB.
+- **Safe defaults and history:** `config/tags.yaml` remains the bundled first-run default. Existing users continue using the default `Constipation`, `Dyspepsia` and `Apocalypse` tags until they customize. Historical observation snapshots remain unchanged when tags are renamed, deactivated or removed.
+- **Backup and restore:** full backups include tag definitions, and full restore replaces observations and tag configuration atomically.
+- **Documentation:** README simplified and documentation updated for configurable tags and the new vault schema.
+
+### Compatibility and upgrades
+
+- Existing vaults migrate automatically from IndexedDB schema version 2 to version 3 without resetting data. The migration adds an encrypted settings table.
+- No observation schema changes; existing tag snapshots and default tag IDs are preserved.
+- Full-backup format version remains 1. Existing backups remain compatible.
+- Supported baseline remains Android 13+ / Chrome for Android 159+ and desktop Chrome.
+- Release workflow: push a `v1.1.0` tag to run verification and create a GitHub Release from these notes.
+
 ## Version 1.0.0 — Initial production release
 
 Beagle is a single-user, local-first, installable PWA for recording Morning and Evening gut-health observations on a calendar.

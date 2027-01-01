@@ -1,21 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useObservations } from '../../app/ObservationProvider'
+import { useTagConfiguration } from '../../app/TagConfigurationProvider'
 import {
   formatMonthHeading,
   shiftMonth,
   type YearMonth,
 } from '../../domain/dates'
-import {
-  loadTagConfiguration,
-  TagConfigurationError,
-  type TagConfigResult,
-} from '../../config/tag-config'
 import MonthlyExportPanel from './MonthlyExportPanel'
-
-type ConfigState =
-  | { status: 'loading' }
-  | { status: 'ready'; result: TagConfigResult }
-  | { status: 'error'; message: string }
 
 function getCurrentMonth(): YearMonth {
   const now = new Date()
@@ -24,33 +15,9 @@ function getCurrentMonth(): YearMonth {
 
 export default function MonthlyExportSettingsPanel() {
   const { observations } = useObservations()
+  const { state: configState, refresh } = useTagConfiguration()
   const [displayedMonth, setDisplayedMonth] =
     useState<YearMonth>(getCurrentMonth)
-  const [configState, setConfigState] = useState<ConfigState>({
-    status: 'loading',
-  })
-  const [reloadKey, setReloadKey] = useState(0)
-
-  useEffect(() => {
-    let isCurrent = true
-    loadTagConfiguration()
-      .then((result) => {
-        if (isCurrent) setConfigState({ status: 'ready', result })
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) return
-        setConfigState({
-          status: 'error',
-          message:
-            error instanceof TagConfigurationError
-              ? error.message
-              : 'The public tag configuration could not be loaded.',
-        })
-      })
-    return () => {
-      isCurrent = false
-    }
-  }, [reloadKey])
 
   const monthHeading = formatMonthHeading(
     displayedMonth.year,
@@ -113,8 +80,7 @@ export default function MonthlyExportSettingsPanel() {
             type="button"
             className="today-button"
             onClick={() => {
-              setConfigState({ status: 'loading' })
-              setReloadKey((value) => value + 1)
+              void refresh()
             }}
           >
             Try again
@@ -123,16 +89,16 @@ export default function MonthlyExportSettingsPanel() {
       )}
       {configState.status === 'ready' && (
         <>
-          {configState.result.warning && (
+          {configState.warning && (
             <p className="configuration-warning" role="status">
-              {configState.result.warning}
+              {configState.warning}
             </p>
           )}
           <MonthlyExportPanel
             year={displayedMonth.year}
             month={displayedMonth.month}
             observations={observations}
-            config={configState.result.config}
+            config={configState.config}
           />
         </>
       )}

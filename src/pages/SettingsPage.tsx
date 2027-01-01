@@ -6,6 +6,7 @@ import BackupSettingsPanel from '../features/backup/BackupSettingsPanel'
 import MonthlyExportSettingsPanel from '../features/backup/MonthlyExportSettingsPanel'
 import SecuritySettingsPanel from '../features/security/SecuritySettingsPanel'
 import StorageHealthPanel from '../features/settings/StorageHealthPanel'
+import TagSettingsPanel from '../features/settings/TagSettingsPanel'
 import PwaSettingsPanel from '../features/pwa/PwaSettingsPanel'
 import SettingsSection from '../features/settings/SettingsSection'
 
@@ -14,6 +15,7 @@ const textSizes: TextSize[] = ['small', 'medium', 'large']
 
 type SectionId =
   | 'appearance'
+  | 'tags'
   | 'backup'
   | 'monthly-exports'
   | 'security'
@@ -22,6 +24,7 @@ type SectionId =
 
 const initialOpenSections: Record<SectionId, boolean> = {
   appearance: true,
+  tags: false,
   backup: false,
   'monthly-exports': false,
   security: false,
@@ -105,6 +108,16 @@ export default function SettingsPage() {
             </button>
           ))}
         </div>
+      </SettingsSection>
+
+      <SettingsSection
+        id="tags"
+        title="Symptoms and tags"
+        hint="Add, edit, order, enable or remove tags"
+        open={openSections.tags}
+        onOpenChange={(open) => setSectionOpen('tags', open)}
+      >
+        <TagSettingsPanel />
       </SettingsSection>
 
       <SettingsSection

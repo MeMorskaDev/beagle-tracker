@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ObservationProvider } from '../../app/ObservationProvider'
+import { TagConfigurationProvider } from '../../app/TagConfigurationProvider'
 import CalendarPage from '../../pages/CalendarPage'
 import { vi } from 'vitest'
 import { ObservationStore } from '../../services/observation-store'
@@ -77,7 +78,9 @@ describe('date editor', () => {
     )
     const { container } = render(
       <ObservationProvider store={store}>
-        <CalendarPage />
+        <TagConfigurationProvider>
+          <CalendarPage />
+        </TagConfigurationProvider>
       </ObservationProvider>,
     )
     const dialog = await openEditor()
@@ -121,7 +124,9 @@ describe('date editor', () => {
     const store = new ObservationStore(repository)
     render(
       <ObservationProvider store={store}>
-        <CalendarPage />
+        <TagConfigurationProvider>
+          <CalendarPage />
+        </TagConfigurationProvider>
       </ObservationProvider>,
     )
     const dialog = await openEditor()
@@ -156,7 +161,9 @@ describe('date editor', () => {
   it('keeps periods independent, enforces mutual exclusion and preserves notes when reopened', async () => {
     render(
       <ObservationProvider>
-        <CalendarPage />
+        <TagConfigurationProvider>
+          <CalendarPage />
+        </TagConfigurationProvider>
       </ObservationProvider>,
     )
     const dialog = await openEditor()
@@ -225,7 +232,9 @@ describe('date editor', () => {
   it('requires day-delete confirmation and allows cancellation', async () => {
     render(
       <ObservationProvider>
-        <CalendarPage />
+        <TagConfigurationProvider>
+          <CalendarPage />
+        </TagConfigurationProvider>
       </ObservationProvider>,
     )
     const dialog = await openEditor()

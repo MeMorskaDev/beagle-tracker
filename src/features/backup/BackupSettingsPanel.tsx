@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useBackupStatus } from '../../app/BackupStatusProvider'
 import { useObservations } from '../../app/ObservationProvider'
-import { loadTagConfiguration } from '../../config/tag-config'
-import type { Observation, TagDefinition } from '../../domain/types'
+import { useTagConfiguration } from '../../app/TagConfigurationProvider'
+import type { TagDefinition } from '../../domain/types'
 import { validateNewBackupPassword } from '../../services/backup/backup-crypto'
 import {
   BACKUP_REMINDER_INTERVAL_OPTIONS,
@@ -19,18 +19,13 @@ import {
   formatBackupTimestamp,
 } from './format'
 
-async function resolveTagDefinitions(
-  observations: readonly Observation[],
-): Promise<TagDefinition[]> {
-  try {
-    return (await loadTagConfiguration()).config.tags
-  } catch {
-    return deriveTagDefinitionsFromObservations(observations)
-  }
-}
-
 export default function BackupSettingsPanel() {
   const { observations } = useObservations()
+  const { state: tagConfigState } = useTagConfiguration()
+  const resolveTagDefinitions = (): TagDefinition[] =>
+    tagConfigState.status === 'ready'
+      ? tagConfigState.config.tags
+      : deriveTagDefinitionsFromObservations(observations)
   const {
     metadata,
     recordSuccessfulBackup,
@@ -64,7 +59,7 @@ export default function BackupSettingsPanel() {
     }
     setBusy('encrypted')
     try {
-      const tagDefinitions = await resolveTagDefinitions(observations)
+      const tagDefinitions = resolveTagDefinitions()
       const file = await createFullBackupExport({
         observations,
         tagDefinitions,
@@ -100,7 +95,7 @@ export default function BackupSettingsPanel() {
     setError('')
     setMessage('')
     try {
-      const tagDefinitions = await resolveTagDefinitions(observations)
+      const tagDefinitions = resolveTagDefinitions()
       const file = await createFullBackupExport({
         observations,
         tagDefinitions,

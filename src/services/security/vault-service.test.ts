@@ -67,6 +67,7 @@ async function raw(name: string) {
       records: await db.records.toArray(),
       metadata: await db.metadata.toArray(),
       credentials: await db.credentials.toArray(),
+      settings: await db.settings.toArray(),
     }
   } finally {
     db.close()
@@ -129,6 +130,40 @@ describe('encrypted vault credentials and session lifecycle', () => {
     await expect(
       vault.setup('654321', generateRecoveryKey()),
     ).rejects.toBeInstanceOf(VaultAlreadyExistsError)
+  })
+
+  it('persists and resets user tag configuration only inside the encrypted vault', async () => {
+    const { name, vault } = service()
+    const config = {
+      version: 1,
+      tags: [
+        {
+          id: 'synthetic-tag',
+          code: 'X',
+          name: 'Synthetic private tag',
+          description: '',
+          colour: '#123456',
+          active: true,
+        },
+      ],
+    }
+    const session = track(await vault.setup('123456', generateRecoveryKey()))
+    expect(session.tagConfiguration).toBeNull()
+    await session.saveTagConfiguration(config)
+    expect(session.tagConfiguration).toEqual(config)
+    session.lock()
+
+    const stored = await raw(name)
+    expect(stored.settings).toHaveLength(1)
+    expect(containsText(stored, 'Synthetic private tag')).toBe(false)
+    const unlocked = track(await vault.unlockWithPin('123456'))
+    expect(unlocked.tagConfiguration).toEqual(config)
+    await unlocked.resetTagConfiguration()
+    expect(unlocked.tagConfiguration).toBeNull()
+    unlocked.lock()
+
+    const afterReset = track(await vault.unlockWithPin('123456'))
+    expect(afterReset.tagConfiguration).toBeNull()
   })
 
   it('unlocks the same encrypted data with PIN or recovery key and sets a new PIN on recovery', async () => {

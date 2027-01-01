@@ -57,7 +57,8 @@ After the first successful online load and service-worker activation:
 - Observations, notes, clears and deletes save to encrypted IndexedDB while offline.
 - Monthly JSON/CSV/PNG exports and full backup files are generated locally.
 - Backup restore remains local; it does not require a network connection.
-- The existing last-known-good tag configuration in local storage remains a second fallback if the cached YAML cannot be used.
+- The existing last-known-good tag configuration in local storage remains a second fallback if the cached YAML cannot be used and no encrypted user tag override exists.
+- User-customized symptom tags are stored encrypted in the vault and are not present in Cache Storage or plaintext local storage.
 
 Updates require an internet connection. While offline, Beagle keeps using the last successfully cached app and configuration; the Settings PWA panel shows the connection state. The page does not require network access on subsequent launches.
 

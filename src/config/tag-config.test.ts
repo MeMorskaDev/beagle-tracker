@@ -6,6 +6,7 @@ import {
   resolveTagConfiguration,
   TAG_CONFIG_CACHE_KEY,
   TagConfigurationError,
+  validateTagConfiguration,
 } from './tag-config'
 
 describe('tag configuration', () => {
@@ -37,6 +38,47 @@ describe('tag configuration', () => {
     )
     expect(() => parseTagConfiguration(missingName)).toThrow(/invalid name/)
     expect(() => parseTagConfiguration(invalidColour)).toThrow(/invalid colour/)
+  })
+
+  it('accepts an optional description and empty saved tag lists only when allowed', () => {
+    const withoutDescription = parseTagConfiguration(
+      source.replace('    description: Constipation\n', ''),
+    )
+    expect(withoutDescription.tags[0].description).toBe('')
+
+    const saved = validateTagConfiguration(
+      {
+        version: 1,
+        tags: [
+          {
+            id: 'c',
+            code: 'C',
+            name: 'Synthetic',
+            description: '',
+            colour: '#112233',
+            active: true,
+          },
+        ],
+      },
+      { allowEmpty: true },
+    )
+    expect(saved.tags[0].description).toBe('')
+
+    expect(
+      validateTagConfiguration({ version: 1, tags: [] }, { allowEmpty: true }),
+    ).toEqual({ version: 1, tags: [] })
+    expect(() =>
+      validateTagConfiguration({ version: 1, tags: [] }, { allowEmpty: false }),
+    ).toThrow(/at least one tag/)
+    expect(() =>
+      validateTagConfiguration({
+        version: 1,
+        tags: [
+          { id: 'a', code: 'C', name: 'A', colour: '#112233', active: true },
+          { id: 'b', code: 'C', name: 'B', colour: '#223344', active: true },
+        ],
+      }),
+    ).toThrow(/code "C" is duplicated/)
   })
 
   it('uses the last known good configuration when a downloaded update is invalid', () => {

@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { BackupStatusProvider } from '../../app/BackupStatusProvider'
 import { ObservationProvider } from '../../app/ObservationProvider'
+import { TagConfigurationProvider } from '../../app/TagConfigurationProvider'
 import type { Observation, TagDefinition } from '../../domain/types'
 import {
   BACKUP_METADATA_KEY,
@@ -77,9 +78,11 @@ function renderPanel(
   const store = new ObservationStore(repository, committed, 'encrypted')
   render(
     <ObservationProvider store={store}>
-      <BackupStatusProvider>
-        <BackupSettingsPanel />
-      </BackupStatusProvider>
+      <TagConfigurationProvider>
+        <BackupStatusProvider>
+          <BackupSettingsPanel />
+        </BackupStatusProvider>
+      </TagConfigurationProvider>
     </ObservationProvider>,
   )
   return store
@@ -235,12 +238,12 @@ describe('backup and restore settings', () => {
     ).toBeInTheDocument()
     expect(screen.getByText(/Current data: 1 observation/)).toBeInTheDocument()
     const replaceButton = screen.getByRole('button', {
-      name: 'Replace all observations',
+      name: 'Replace all observations and tags',
     })
     expect(replaceButton).toBeDisabled()
     fireEvent.click(
       screen.getByLabelText(
-        /I understand that restoring replaces all current observations/i,
+        /I understand that restoring replaces all current observations and symptom tags/i,
       ),
     )
     expect(replaceButton).toBeEnabled()
@@ -271,7 +274,7 @@ describe('backup and restore settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel restore' }))
     expect(
       await screen.findByText(
-        'Restore cancelled. Existing observations were not changed.',
+        'Restore cancelled. Existing observations and symptom tags were not changed.',
       ),
     ).toBeInTheDocument()
     expect(store.getSnapshot().observations).toHaveLength(1)

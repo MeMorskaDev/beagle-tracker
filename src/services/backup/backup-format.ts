@@ -121,6 +121,18 @@ function nonemptyString(value: unknown, maxLength = 500): string {
   return value
 }
 
+function optionalDescription(value: unknown): string {
+  if (value === undefined) return ''
+  if (
+    typeof value !== 'string' ||
+    value.length > 500 ||
+    value.trim() !== value
+  ) {
+    throw new BackupValidationError()
+  }
+  return value
+}
+
 function timestamp(value: unknown): string {
   if (
     typeof value !== 'string' ||
@@ -171,7 +183,7 @@ export function validateTagDefinitions(value: unknown): TagDefinition[] {
     const id = nonemptyString(tag.id, 64)
     const code = nonemptyString(tag.code, 3)
     const name = nonemptyString(tag.name, 120)
-    const description = nonemptyString(tag.description, 500)
+    const description = optionalDescription(tag.description)
     const colour = nonemptyString(tag.colour, 7)
     if (
       !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ||

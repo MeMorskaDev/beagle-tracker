@@ -13,6 +13,7 @@ import { BackupStatusProvider } from './BackupStatusProvider'
 import { ObservationProvider } from './ObservationProvider'
 import { useOptionalPwaActions } from './PwaProvider'
 import { VaultSessionProvider } from './VaultSessionProvider'
+import { TagConfigurationProvider } from './TagConfigurationProvider'
 import { lockAfterPendingWrites } from './vault-lock'
 import AppFrame from './AppFrame'
 import SetupWizard from '../features/security/SetupWizard'
@@ -242,7 +243,9 @@ export default function VaultGate({
     >
       <ObservationProvider store={gate.active.store}>
         <BackupStatusProvider>
-          <AppFrame />
+          <TagConfigurationProvider session={gate.active.session}>
+            <AppFrame />
+          </TagConfigurationProvider>
         </BackupStatusProvider>
       </ObservationProvider>
     </VaultSessionProvider>

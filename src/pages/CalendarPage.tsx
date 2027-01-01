@@ -1,10 +1,4 @@
-import {
-  Fragment,
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-} from 'react'
+import { Fragment, useMemo, useState, type CSSProperties } from 'react'
 import {
   formatDateLabel,
   formatMonthHeading,
@@ -15,13 +9,9 @@ import {
 } from '../domain/dates'
 import type { Observation, TagConfiguration } from '../domain/types'
 import { useObservations } from '../app/ObservationProvider'
+import { useTagConfiguration } from '../app/TagConfigurationProvider'
 import DayEditor, { SaveStatus } from '../features/observations/DayEditor'
 import MonthlySummary from '../features/summary/MonthlySummary'
-import {
-  loadTagConfiguration,
-  type TagConfigResult,
-  TagConfigurationError,
-} from '../config/tag-config'
 
 const weekdays = [
   { short: 'Mon', full: 'Monday' },
@@ -32,11 +22,6 @@ const weekdays = [
   { short: 'Sat', full: 'Saturday' },
   { short: 'Sun', full: 'Sunday' },
 ]
-
-type TagConfigState =
-  | { status: 'loading' }
-  | { status: 'ready'; result: TagConfigResult }
-  | { status: 'error'; message: string }
 
 function getCurrentMonth(): YearMonth {
   const now = new Date()
@@ -112,9 +97,7 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [displayedMonth, setDisplayedMonth] =
     useState<YearMonth>(getCurrentMonth)
-  const [tagConfigState, setTagConfigState] = useState<TagConfigState>({
-    status: 'loading',
-  })
+  const { state: tagConfigState } = useTagConfiguration()
   const today = getLocalDateKey()
   const weeks = useMemo(
     () => getMonthGrid(displayedMonth.year, displayedMonth.month, today),
@@ -124,26 +107,6 @@ export default function CalendarPage() {
     displayedMonth.year,
     displayedMonth.month,
   )
-
-  useEffect(() => {
-    let isCurrent = true
-    loadTagConfiguration()
-      .then((result) => {
-        if (isCurrent) setTagConfigState({ status: 'ready', result })
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) return
-        const message =
-          error instanceof TagConfigurationError
-            ? error.message
-            : 'The public tag configuration could not be loaded.'
-        setTagConfigState({ status: 'error', message })
-      })
-
-    return () => {
-      isCurrent = false
-    }
-  }, [])
 
   if (tagConfigState.status === 'error') {
     return <ConfigurationBlock message={tagConfigState.message} />
@@ -158,7 +121,7 @@ export default function CalendarPage() {
         </div>
         {tagConfigState.status === 'ready' ? (
           <TagLegend
-            config={tagConfigState.result.config}
+            config={tagConfigState.config}
             observations={observations}
           />
         ) : (
@@ -168,9 +131,9 @@ export default function CalendarPage() {
         )}
       </header>
 
-      {tagConfigState.status === 'ready' && tagConfigState.result.warning && (
+      {tagConfigState.status === 'ready' && tagConfigState.warning && (
         <p className="configuration-warning" role="status">
-          {tagConfigState.result.warning}
+          {tagConfigState.warning}
         </p>
       )}
 
@@ -358,7 +321,7 @@ export default function CalendarPage() {
         <DayEditor
           key={selectedDate}
           date={selectedDate}
-          config={tagConfigState.result.config}
+          config={tagConfigState.config}
           onClose={() => setSelectedDate(null)}
         />
       )}

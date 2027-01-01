@@ -155,12 +155,12 @@ test('exports encrypted backup and monthly CSV/PNG, updates reminder only after 
       cleanPage.getByRole('heading', { name: 'Backup preview' }),
     ).toBeVisible()
     const replaceButton = cleanPage.getByRole('button', {
-      name: 'Replace all observations',
+      name: 'Replace all observations and tags',
     })
     await expect(replaceButton).toBeDisabled()
     await cleanPage
       .getByLabel(
-        /I understand that restoring replaces all current observations/i,
+        /I understand that restoring replaces all current observations and symptom tags/i,
       )
       .check()
     await replaceButton.click()

@@ -13,25 +13,28 @@ import App from './App'
 import type { SessionCoordinator } from '../services/security/session-coordinator'
 import { VaultService } from '../services/security/vault-service'
 
-vi.mock('../config/tag-config', () => ({
-  loadTagConfiguration: vi.fn(async () => ({
-    config: {
-      version: 1,
-      tags: [
-        {
-          id: 'constipation',
-          code: 'C',
-          name: 'Constipation',
-          description: 'Constipation',
-          colour: '#9E3D32',
-          active: true,
-        },
-      ],
-    },
-    source: 'network',
-  })),
-  TagConfigurationError: class TagConfigurationError extends Error {},
-}))
+vi.mock('../config/tag-config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../config/tag-config')>()
+  return {
+    ...actual,
+    loadTagConfiguration: vi.fn(async () => ({
+      config: {
+        version: 1,
+        tags: [
+          {
+            id: 'constipation',
+            code: 'C',
+            name: 'Constipation',
+            description: 'Constipation',
+            colour: '#9E3D32',
+            active: true,
+          },
+        ],
+      },
+      source: 'network',
+    })),
+  }
+})
 
 const names = new Set<string>()
 
@@ -192,4 +195,49 @@ describe('application shell', () => {
     expect(window.localStorage.getItem('beagle-text-size')).toBe('large')
     expect(window.localStorage.getItem('beagle-auto-lock-minutes')).toBe('10')
   })
+
+  it('customizes symptom tags in Settings, stores them encrypted and reuses them after unlock', async () => {
+    renderApp()
+    await completeSetup()
+    await screen.findByText('Constipation')
+
+    fireEvent.click(screen.getByRole('link', { name: 'Settings' }))
+    fireEvent.click(screen.getByText('Symptoms and tags'))
+    fireEvent.click(screen.getByRole('button', { name: 'Add tag' }))
+    fireEvent.change(screen.getByLabelText('Code'), {
+      target: { value: 'F' },
+    })
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Fatigue' },
+    })
+    fireEvent.change(screen.getByLabelText('Hex colour'), {
+      target: { value: '#336699' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create tag' }))
+    expect(
+      await screen.findByText(/Fatigue added to encrypted storage/),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('link', { name: 'Calendar' }))
+    expect(await screen.findByText('Fatigue')).toBeInTheDocument()
+    expect(
+      Array.from({ length: window.localStorage.length }, (_, index) => {
+        const key = window.localStorage.key(index)
+        return key ? window.localStorage.getItem(key) : null
+      }).some((value) => value?.includes('Fatigue')),
+    ).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lock now' }))
+    await screen.findByRole('heading', { name: 'Unlock Beagle' })
+    fireEvent.change(screen.getByLabelText('PIN'), {
+      target: { value: '123456' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock' }))
+    await screen.findByRole(
+      'heading',
+      { level: 1, name: 'Calendar' },
+      { timeout: 5000 },
+    )
+    expect(await screen.findByText('Fatigue')).toBeInTheDocument()
+  }, 15_000)
 })

@@ -8,13 +8,15 @@ Run locally or verify the GitHub Actions run for the release commit:
 
 - [ ] `npm ci` installs from the lockfile cleanly.
 - [ ] `npm run format:check`, `npm run lint`, `npm run typecheck`.
-- [ ] `npm test` — all unit, integration and component tests pass (147 tests at time of writing), including release-blocking encryption round-trip, PIN/recovery unlock, backup restore, wrong-password/corrupt-backup safety, IndexedDB write-error handling, migration preservation and observation business rules.
+- [ ] `npm test` — all unit, integration and component tests pass (161 tests at time of writing), including release-blocking encryption round-trip, PIN/recovery unlock, backup restore, custom encrypted tag configuration, wrong-password/corrupt-backup safety, IndexedDB write-error handling, migration preservation and observation business rules.
 - [ ] `npm run build`.
 - [ ] `npm run verify:pwa` — manifest, icons, precache allowlist and `SKIP_WAITING`/`clients.claim` checks pass.
 - [ ] `npm run verify:release` — production CSP is present and strict, only allowlisted public build files exist, no source maps/env/key/log files and no test fixtures/secrets appear in `dist`.
 - [ ] `npm audit --omit=dev --audit-level=high` has no high/critical production findings (currently zero production vulnerabilities; dev-tooling moderates documented in [release-notes.md](release-notes.md)).
 - [ ] `npm run test:e2e` — 25 Chromium journeys pass against dev and production preview, including accessibility axe scans (collapsed and expanded Settings sections), CSP violation check, quota failure, persistence-denied storage health, future-schema preservation, emulated Android Pixel 7 viewport, offline CRUD/exports from Settings, safe update activation and backup/restore.
 - [ ] GitHub Actions deployment succeeds from `main` and the Pages artifact is the validated `dist`.
+- [ ] Release version matches in `package.json`, `package-lock.json`, `src/config/app-meta.ts` and the matching `## Version` section in `docs/release-notes.md`.
+- [ ] The `vX.Y.Z` tag is pushed; the Release workflow verifies the build and publishes the GitHub Release from the versioned release-notes section.
 
 ## 2. Build contents and privacy review
 
@@ -64,3 +66,16 @@ These checks require a physical target phone and a desktop Chrome install. Recor
 | Desktop Chrome flow |  |  |  |  |
 | Screen-reader/keyboard review |  |  |  |  |
 | Pages deployment / live URL check |  |  |  |  |
+
+## 5. Publishing a release
+
+1. Confirm the version in `package.json`, `package-lock.json`, `src/config/app-meta.ts` and `docs/release-notes.md` matches.
+2. Commit the release changes to `main`.
+3. Create and push the annotated tag:
+
+   ```sh
+   git tag -a v1.1.0 -m "Beagle v1.1.0"
+   git push origin v1.1.0
+   ```
+
+4. The **Release** workflow verifies the tagged commit and publishes a GitHub Release using the matching `## Version` section from [release-notes.md](release-notes.md).

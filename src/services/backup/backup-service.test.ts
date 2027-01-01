@@ -107,7 +107,7 @@ describe('full JSON backup export and import', () => {
     expect(parsed.formatVersion).toBe(1)
     expect(parsed.kind).toBe('full-backup')
     expect(parsed.exportedAt).toBe('2026-12-25T10:11:12.345Z')
-    expect(parsed.app).toEqual({ name: 'Beagle', version: '1.0.0' })
+    expect(parsed.app).toEqual({ name: 'Beagle', version: '1.1.0' })
     expect(parsed.compatibility.observationFormatVersion).toBe(1)
     expect(parsed.data.tagDefinitions).toEqual(tagDefinitions)
     expect(parsed.data.observations).toEqual(observations)

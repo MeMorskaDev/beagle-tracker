@@ -57,15 +57,27 @@ function validateTag(value: unknown, index: number): TagDefinition {
   const id = requiredString(value, 'id', index)
   const code = requiredString(value, 'code', index)
   const name = requiredString(value, 'name', index)
-  const description = requiredString(value, 'description', index)
   const colour = requiredString(value, 'colour', index)
   const active = value.active
+  const description = value.description ?? ''
 
   if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id)) {
     throw new TagConfigurationError(`Tag ${index + 1} has an invalid id.`)
   }
   if (!/^[A-Z0-9]{1,3}$/.test(code)) {
     throw new TagConfigurationError(`Tag ${index + 1} has an invalid code.`)
+  }
+  if (name.length > 120) {
+    throw new TagConfigurationError(`Tag ${index + 1} has an invalid name.`)
+  }
+  if (
+    typeof description !== 'string' ||
+    description.length > 500 ||
+    description.trim() !== description
+  ) {
+    throw new TagConfigurationError(
+      `Tag ${index + 1} has an invalid description.`,
+    )
   }
   if (!/^#[0-9A-Fa-f]{6}$/.test(colour)) {
     throw new TagConfigurationError(`Tag ${index + 1} has an invalid colour.`)
@@ -79,30 +91,22 @@ function validateTag(value: unknown, index: number): TagDefinition {
   return { id, code, name, description, colour, active }
 }
 
-export function parseTagConfiguration(source: string): TagConfiguration {
-  let parsed: unknown
-  try {
-    parsed = parse(source, { uniqueKeys: true })
-  } catch {
-    throw new TagConfigurationError('Tag configuration is not valid YAML.')
-  }
-
-  if (
-    !isRecord(parsed) ||
-    parsed.version !== 1 ||
-    !Array.isArray(parsed.tags)
-  ) {
+export function validateTagConfiguration(
+  value: unknown,
+  options: { allowEmpty?: boolean } = {},
+): TagConfiguration {
+  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.tags)) {
     throw new TagConfigurationError(
       'Tag configuration must use version 1 and contain a tags list.',
     )
   }
-  if (parsed.tags.length === 0) {
+  if (!options.allowEmpty && value.tags.length === 0) {
     throw new TagConfigurationError(
       'Tag configuration must contain at least one tag.',
     )
   }
 
-  const tags = parsed.tags.map(validateTag)
+  const tags = value.tags.map(validateTag)
   const ids = new Set<string>()
   const activeCodes = new Set<string>()
 
@@ -123,6 +127,17 @@ export function parseTagConfiguration(source: string): TagConfiguration {
   }
 
   return { version: 1, tags }
+}
+
+export function parseTagConfiguration(source: string): TagConfiguration {
+  let parsed: unknown
+  try {
+    parsed = parse(source, { uniqueKeys: true })
+  } catch {
+    throw new TagConfigurationError('Tag configuration is not valid YAML.')
+  }
+
+  return validateTagConfiguration(parsed)
 }
 
 export function resolveTagConfiguration(

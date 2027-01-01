@@ -64,6 +64,7 @@ async function raw(db: VaultDatabase) {
   return {
     records: await db.records.toArray(),
     metadata: await db.metadata.toArray(),
+    settings: await db.settings.toArray(),
   }
 }
 
@@ -303,6 +304,121 @@ describe('encrypted observation repository', () => {
     ).toEqual([fixture()])
   })
 
+  it('encrypts, reopens and resets custom tag configuration without plaintext labels', async () => {
+    const db = await database()
+    const key = await generateDataEncryptionKey()
+    const repository = await EncryptedObservationRepository.create(db, key)
+    await repository.replaceAll([fixture()])
+    const config = {
+      version: 1,
+      tags: [
+        {
+          id: 'synthetic-tag',
+          code: 'X',
+          name: 'Synthetic private symptom',
+          description: '',
+          colour: '#123456',
+          active: true,
+        },
+      ],
+    }
+
+    expect(
+      (await EncryptedObservationRepository.open(db, key)).tagConfiguration,
+    ).toBeNull()
+    await repository.saveTagConfiguration(config)
+    const stored = await raw(db)
+    expect(stored.settings).toHaveLength(1)
+    expect(Object.keys(stored.settings[0]).sort()).toEqual([
+      'ciphertext',
+      'formatVersion',
+      'id',
+      'iv',
+    ])
+    expect(stored.settings[0].id).toBe('tag-configuration')
+    const bytes = new TextDecoder().decode(stored.settings[0].ciphertext)
+    expect(bytes).not.toContain('Synthetic private symptom')
+    expect(bytes).not.toContain('synthetic-tag')
+
+    const reopened = await EncryptedObservationRepository.open(db, key)
+    expect(reopened.tagConfiguration).toEqual(config)
+    const anotherConnection = await database(db.name)
+    expect(
+      (await EncryptedObservationRepository.open(anotherConnection, key))
+        .tagConfiguration,
+    ).toEqual(config)
+
+    await repository.resetTagConfiguration()
+    expect(
+      (await EncryptedObservationRepository.open(db, key)).tagConfiguration,
+    ).toBeNull()
+    expect((await raw(db)).settings).toEqual([])
+  })
+
+  it('restores observations and tags atomically and rejects invalid or failing restores', async () => {
+    const db = await database()
+    const key = await generateDataEncryptionKey()
+    const repository = await EncryptedObservationRepository.create(db, key)
+    await repository.replaceAll([fixture('Synthetic before')])
+    const config = {
+      version: 1,
+      tags: [
+        {
+          id: 'restored-tag',
+          code: 'R',
+          name: 'Restored symptom',
+          description: '',
+          colour: '#abcdef',
+          active: true,
+        },
+      ],
+    }
+
+    await repository.restoreBackup([fixture('Synthetic restored')], config)
+    const opened = await EncryptedObservationRepository.open(db, key)
+    expect(opened.observations[0].note).toBe('Synthetic restored')
+    expect(opened.tagConfiguration).toEqual(config)
+
+    const before = await raw(db)
+    await expect(
+      repository.restoreBackup([fixture('Synthetic rejected')], {
+        version: 1,
+        tags: [
+          {
+            id: 'a',
+            code: 'C',
+            name: 'A',
+            description: '',
+            colour: '#112233',
+            active: true,
+          },
+          {
+            id: 'b',
+            code: 'C',
+            name: 'B',
+            description: '',
+            colour: '#223344',
+            active: true,
+          },
+        ],
+      }),
+    ).rejects.toThrow(/code "C" is duplicated/)
+    expect(await raw(db)).toEqual(before)
+
+    const fail = () => {
+      throw new Error('Synthetic restore transaction failure')
+    }
+    db.metadata.hook('updating', fail)
+    await expect(
+      repository.restoreBackup([fixture('Synthetic partial')], {
+        version: 1,
+        tags: [],
+      }),
+    ).rejects.toBeInstanceOf(VaultStorageError)
+    db.metadata.hook('updating').unsubscribe(fail)
+    expect(await raw(db)).toEqual(before)
+  })
+
   it('rejects future payload versions and never resets data', async () => {
     const db = await database()
     const key = await generateDataEncryptionKey()
@@ -319,10 +435,11 @@ describe('encrypted observation repository', () => {
     const name = `synthetic-future-${crypto.randomUUID()}`
     names.add(name)
     const future = new Dexie(name)
-    future.version(3).stores({
+    future.version(4).stores({
       records: '&id',
       metadata: '&id',
       credentials: '&id',
+      settings: '&id',
     })
     await future.open()
     await future
@@ -335,7 +452,7 @@ describe('encrypted observation repository', () => {
     const verify = new Dexie(name)
     await verify.open()
     try {
-      expect(verify.verno).toBe(3)
+      expect(verify.verno).toBe(4)
       expect(await verify.table('metadata').get('future-marker')).toMatchObject(
         { value: 'Synthetic future format' },
       )
@@ -344,7 +461,7 @@ describe('encrypted observation repository', () => {
     }
   })
 
-  it('migrates a v1 vault schema to add the credentials table without losing data', async () => {
+  it('migrates a v1 vault schema to add the credentials and settings tables without losing data', async () => {
     const name = `synthetic-v1-${crypto.randomUUID()}`
     names.add(name)
     const v1 = new Dexie(name)
@@ -368,7 +485,7 @@ describe('encrypted observation repository', () => {
 
     const migrated = await openVaultDatabase(name)
     connections.push(migrated)
-    expect(migrated.verno).toBe(2)
+    expect(migrated.verno).toBe(3)
     expect(await migrated.table('metadata').get('vault-marker')).toMatchObject({
       vaultId: 'synthetic',
     })
@@ -376,6 +493,7 @@ describe('encrypted observation repository', () => {
       formatVersion: 1,
     })
     expect(await migrated.credentials.count()).toBe(0)
+    expect(await migrated.settings.count()).toBe(0)
   })
 
   it('preserves the prior schema and ciphertext if a future transactional migration aborts', async () => {
@@ -386,17 +504,19 @@ describe('encrypted observation repository', () => {
     const before = await raw(db)
     db.close()
     const upgrade = new Dexie(db.name)
-    upgrade.version(2).stores({
+    upgrade.version(3).stores({
       records: '&id',
       metadata: '&id',
       credentials: '&id',
+      settings: '&id',
     })
     upgrade
-      .version(3)
+      .version(4)
       .stores({
         records: '&id',
         metadata: '&id',
         credentials: '&id',
+        settings: '&id',
         future: '&id',
       })
       .upgrade(async (transaction) => {
@@ -406,7 +526,7 @@ describe('encrypted observation repository', () => {
     await expect(upgrade.open()).rejects.toThrow('Synthetic migration failure')
     upgrade.close()
     const reopened = await database(db.name)
-    expect(reopened.verno).toBe(2)
+    expect(reopened.verno).toBe(3)
     expect(await raw(reopened)).toEqual(before)
     expect(
       (await EncryptedObservationRepository.open(reopened, key)).observations,

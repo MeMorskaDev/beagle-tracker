@@ -169,6 +169,43 @@ describe('observation write service', () => {
     expect(store.getSnapshot().observations).not.toBe(restored)
   })
 
+  it('uses the atomic backup restore hook when tag configuration is supplied', async () => {
+    const restored: Observation[] = [
+      {
+        id: 'restored',
+        date: '2026-03-03',
+        period: 'morning',
+        status: { kind: 'good' },
+        createdAt: '2026-03-03T08:00:00.000Z',
+        updatedAt: '2026-03-03T08:00:00.000Z',
+      },
+    ]
+    const config = {
+      version: 1,
+      tags: [
+        {
+          id: 'restored-tag',
+          code: 'R',
+          name: 'Restored',
+          description: '',
+          colour: '#123456',
+          active: true,
+        },
+      ],
+    }
+    const repository = {
+      replaceAll: vi.fn(async () => undefined),
+      restoreBackup: vi.fn(async () => undefined),
+    }
+    const store = new ObservationStore(repository, [], 'encrypted')
+
+    await store.restoreAll(restored, config)
+
+    expect(repository.restoreBackup).toHaveBeenCalledWith(restored, config)
+    expect(repository.replaceAll).not.toHaveBeenCalled()
+    expect(store.getSnapshot().observations).toEqual(restored)
+  })
+
   it('queues restore after earlier writes so a stale write cannot overwrite restored data', async () => {
     const first = deferred()
     const committed: Observation[][] = []
